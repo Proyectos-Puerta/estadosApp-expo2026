@@ -30,7 +30,7 @@ const stands = STAND_NAMES.map((name, i) => ({
   id: `stand-${i + 1}`,
   name,
   status: 'libre',
-  hasQueue: false,
+  hasQueue: true, // matches stand.html default (queue param missing = true)
   incident: { active: false, handler: null },
 }));
 

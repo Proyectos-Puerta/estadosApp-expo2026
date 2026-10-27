@@ -33,7 +33,7 @@ The server binds to `0.0.0.0` so phones on the local WiFi can reach it at `http:
   }
 }
 ```
-Stands are created from the `STAND_NAMES` array in `server.js`. IDs come from position (`stand-1` … `stand-7`). Initial state: `libre`, no queue, no incident.
+Stands are created from the `STAND_NAMES` array in `server.js`. IDs come from position (`stand-1` … `stand-7`). Initial state: `libre`, `hasQueue: true`, no incident. Stage 3 changed the `hasQueue` default from `false`; see that stage for the reason.
 
 ### Socket.io API
 
@@ -58,5 +58,118 @@ Stands are created from the `STAND_NAMES` array in `server.js`. IDs come from po
 ### Verified
 A smoke test with `socket.io-client` (run outside the project, not added as a dependency) checked every event, in order: initial state → status + queue update → invalid status ignored → SOS trigger → take (`" Ana "` saved as `"Ana"`) → resolve.
 
+---
+
+## Stage 2 — Stand UI (`public/stand.html`) (2026-10-27) ✅
+
+A single-page, mobile-first control panel for each exhibition stand. It is one static HTML file with no build step.
+
+### Dependencies (CDN, pinned versions)
+- Tailwind CSS play CDN `3.4.17`, with the custom palette in `tailwind.config`: `p18Dark`, `p18Purple`, `p18Cyan`, `p18Magenta`, `p18Yellow`. `Poppins` is set as the default `sans` font.
+- Alpine.js `3.14.9` (jsDelivr, `defer`).
+- Poppins 400/600/800 from Google Fonts.
+- The Socket.io client is loaded from `/socket.io/socket.io.js`, which the server serves itself, so there is no CDN and the version always matches the server.
+
+### Routing (URL parameters)
+| Param | Values | Effect |
+|---|---|---|
+| `id` | a stand id, e.g. `stand-1` | Selects which stand this device controls. Missing or unknown → "Stand no encontrado" screen. |
+| `queue` | `true` / `false` / missing | Only the exact string `false` hides the traffic buttons. Anything else, including a missing param, shows them. |
+
+Examples:
+- `/stand.html?id=stand-1`: traffic buttons + SOS
+- `/stand.html?id=stand-5&queue=false`: SOS only, with the SOS button filling the screen
+
+Each stand device is expected to keep its own URL bookmarked or installed as a home-screen app.
+
+### UI structure
+```
+<main x-data="standApp()">           full-height flex column
+├── Error screen     (no id, or id not in server state)
+├── Loading screen   (id present, first `state` not received yet)
+└── Stand view
+    ├── Header       stand name + connection dot (cyan "En línea" / pulsing magenta "Sin conexión")
+    ├── Traffic      3 × flex-1 buttons: Libre (cyan) · Normal (yellow) · Explotado (magenta)   [x-show="hasQueue"]
+    └── SOS button   always visible, pinned to the bottom; grows to fill the screen when queue=false
+```
+- **Traffic buttons:** the inactive button shows a colored outline and colored text. The active button is filled with the color and has a neon glow (`shadow-[0_0_25px_<color>]`). All buttons shrink slightly when pressed (`active:scale-95`).
+- **SOS button, three visual states:**
+  1. Idle: `⚠️ SOS / AUXILIO`, magenta outline with glow.
+  2. Active, nobody assigned: `📡 SOS enviado · esperando`, solid magenta, pulsing.
+  3. Taken: `🏃 <handler> va en camino`, purple with cyan glow, so the stand knows help is coming.
+  The button is disabled while an incident is active. Only staff can resolve an SOS, from the staff view to be built later.
+
+### Client logic (`standApp()`)
+- On `connect`: emits `request_initial_state`. This runs on every reconnect too, so a phone that loses WiFi resyncs automatically.
+- On `state`: picks its own stand out of the full array by `id`.
+- **Optimistic updates:** a tap changes the local state first, then emits the event. The server broadcast confirms the change, or overwrites it if the server rejected it.
+- **Haptics:** `navigator.vibrate(40)` on a traffic tap and `[120, 60, 120]` on SOS. The call is skipped where the API is missing (iOS Safari).
+- Buttons are disabled while disconnected, so taps are never silently lost.
+- Tapping the status that is already active does nothing: no event is sent and there is no vibration.
+
+### Technical decisions
+1. **The URL `queue` param is the source of truth for `hasQueue`.** The first `state` received after each connection compares it with the server. If they differ, the client emits `update_status { id, hasQueue }`, so the future dashboard knows which stands have a queue without any config on the server. The sync runs **only once per connection**. Two devices opened with conflicting URLs would otherwise flip the value back and forth forever.
+2. **The component is a global `standApp()` function** defined before Alpine loads (Alpine is `defer`red). This is the simplest pattern and needs no `alpine:init` listener.
+3. **Viewport:** `viewport-fit=cover`, safe-area padding, `user-scalable=no`, no tap highlight, and `overscroll-behavior: none`. Together these make the page feel like a native app.
+4. **Spanish UI copy**, for the on-site staff.
+
+### Verified
+Rendered in headless Firefox at 400×820 against a live server. Checked: traffic view with the active state highlighted, SOS-only view (`queue=false`, server `hasQueue` synced to `false`), SOS waiting, SOS taken, and an unknown id.
+
+---
+
+## Stage 3 — Staff UI / Control tower (`public/staff.html`) (2026-10-27) ✅
+
+The coordinators' dashboard: every stand at a glance, plus SOS dispatching. It uses the same stack as the stand page: Tailwind `3.4.17` with the identical `p18*` palette, Alpine `3.14.9`, Poppins, and the Socket.io client from `/socket.io/socket.io.js`.
+
+### Initialization flow
+```
+screen: 'pin' ──(PIN === '2026')──► localStorage['p18_staff_name']?
+                                     ├─ yes ──► 'board' + connect Socket.io
+                                     └─ no  ──► 'name' ("Ingresá tu nombre:") ──save──► 'board' + connect
+```
+- **PIN screen:** an on-screen numeric keypad with four indicator dots. The PIN is checked as soon as the 4th digit is entered. A wrong PIN turns the dots magenta, shows "PIN incorrecto", vibrates and clears the input. The PIN is the hardcoded `STAFF_PIN = '2026'` constant. Per the project rules there is no real auth: anyone who reads the page source can see it.
+- **The PIN is asked on every page load** and is not remembered. Only the name persists.
+- **Name screen:** an input labelled "Ingresá tu nombre:". The name is trimmed and capped at 40 characters, the same normalisation the server applies in `take_sos`. Otherwise `incident.handler === username` could fail on a name with spaces or a very long one. It is saved under the `localStorage` key `p18_staff_name`. Every `localStorage` access is wrapped in try/catch so private-mode browsers don't crash.
+- **`io()` is only called inside `startBoard()`**, after the PIN is verified. An unauthenticated page never opens a socket. Socket.io's `<script>` tag only defines the `io` function and does not connect by itself.
+- A "cambiar" link in the header reopens the name screen and keeps the existing socket.
+- **On-page screens instead of native `prompt()`.** `prompt()` dialogs look out of place on mobile, can't show a numeric keypad, and some in-app browsers block them. The flow and the Spanish copy are the same as the spec asked for.
+
+### Board layout
+```
+<header sticky>   👤 username · "cambiar" · connection dot
+<banner>          🚨 N incidentes activos            (only when N > 0, pulsing)
+<grid>            1 col (mobile) · 2 (sm) · 3 (lg) · 4 (xl)
+  └── card × 7    name · SOS badge · "Tránsito: <STATUS>" · incident action
+```
+Cards stay in the server's order (they are not re-sorted when an SOS starts), so coordinators always find a stand in the same place.
+
+### Card states
+| Condition | Visual |
+|---|---|
+| `incident.active` | `.sos-alarm`: a custom 0.7 s keyframe that switches the border between magenta and white and the glow between strong and faint. It **overrides** the traffic color. A magenta `SOS` badge is also shown. |
+| `status: libre` | cyan border + `shadow-[0_0_15px_#14DDF1]` |
+| `status: normal` | yellow border + yellow glow |
+| `status: explotado` | magenta border + magenta glow |
+| `hasQueue: false` | purple border, no glow. Traffic reads "Sin fila", because a stand without a queue never reports traffic. |
+
+### Incident handling (per card)
+| `incident.active` | `incident.handler` | UI |
+|---|---|---|
+| `true` | `null` | **🏃 VOY YO** button (magenta) → `take_sos { id, handler: username }` |
+| `true` | `=== username` | **✅ CERRAR INCIDENTE** button (cyan) → `resolve_sos { id }` |
+| `true` | someone else | "En camino: **<handler>**" text only. No actions on the card. |
+| `false` | — | nothing |
+
+- Both actions update the card immediately and the server broadcast then confirms the change. If two coordinators press "Voy yo" at the same time, the server processes the events in order. The second `take_sos` overwrites the handler, and both screens converge on the final broadcast. The first coordinator's card then switches to "En camino: <other>".
+- Action buttons are disabled while disconnected.
+- **Alert on a new SOS:** when a `state` arrives with a stand that has an active incident it didn't have before, the device vibrates `[200,100,200,100,200]`. The first load is skipped, so opening the board doesn't buzz for SOSes that were already active.
+
+### Backend change: `hasQueue` default → `true`
+In Stage 1 every stand started with `hasQueue: false`, while `stand.html` treats a missing `queue` param as `true`. Until each stand's phone connected, the dashboard showed every stand as "Sin fila", without its traffic color. The server default is now `true`, the same as the URL default. Only stands opened with `queue=false` switch to `false`, through the Stage 2 sync.
+
+### Verified
+Rendered in headless Firefox. Checked: the PIN screen, the wrong-PIN state, the name screen (empty `localStorage`), and the board at 400 px (1 column) and 1280 px (4 columns). The server was seeded with all card states: explotado, normal, libre, SOS waiting (Voy yo), SOS taken by the local user (Cerrar Incidente), SOS taken by someone else (En camino: Luis), and a stand without a queue.
+
 ### Next
-- Waiting for instructions (frontend views: stand view / staff dashboard).
+- Waiting for instructions.
