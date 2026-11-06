@@ -50,7 +50,7 @@ Stands are created from the `STAND_NAMES` array in `server.js`. IDs come from po
 1. **Full-state broadcast (`io.emit('state', stands)`) instead of diffs.** 7 stands come to roughly 1 KB of JSON. Sending everything keeps clients in sync without any merge logic, and a client that reconnects never ends up with stale data. Diffs are not worth the added complexity at this size.
 2. **A single `state` event name** for both the initial load and updates. The frontend needs only one listener.
 3. **`hasQueue` goes through `update_status`.** It is traffic information, so it shares the status event instead of getting a separate one. Both fields are optional, so a client can update either one alone.
-4. **Silent validation.** Unknown stand IDs, invalid statuses, empty handler names and impossible transitions (taking or resolving an inactive SOS, or triggering one that is already active) are dropped without a broadcast. This blocks malformed or duplicate taps from creating state churn.
+4. **Silent validation.** Unknown stand IDs, invalid statuses, empty handler names and impossible transitions (taking or resolving an inactive SOS, or triggering one that is already active) are dropped without a broadcast. This blocks malformed or duplicate taps from creating state churn. *(Revised in Stage 4: the sender now receives a `state` resync.)*
 5. **Re-triggering an active SOS is a no-op.** If a second person presses SOS, the handler who already took the incident is kept.
 6. **No persistence yet.** State lives only in RAM and resets on restart. Optional `fs` JSON backup is deferred to a later stage.
 7. **Express 5.** This is the current major version. Static serving behaves the same as in v4.
@@ -171,5 +171,37 @@ In Stage 1 every stand started with `hasQueue: false`, while `stand.html` treats
 ### Verified
 Rendered in headless Firefox. Checked: the PIN screen, the wrong-PIN state, the name screen (empty `localStorage`), and the board at 400 px (1 column) and 1280 px (4 columns). The server was seeded with all card states: explotado, normal, libre, SOS waiting (Voy yo), SOS taken by the local user (Cerrar Incidente), SOS taken by someone else (En camino: Luis), and a stand without a queue.
 
-### Next
-- Waiting for instructions.
+---
+
+## Stage 4 — Infrastructure, review & final docs (2026-10-27) ✅
+
+### Infrastructure
+- **`Dockerfile`:** `node:24-alpine`, `NODE_ENV=production`, and `npm ci --omit=dev` in its own cached layer before the source is copied. Runs as the non-root `node` user. `HEALTHCHECK` uses busybox `wget` against `/stand.html`, so no curl install is needed.
+- **`.dockerignore`:** excludes `node_modules`, `.git`, `.env*`, docs and Compose files, which keeps the build context small and secrets out of the image.
+- **`docker-compose.yml`:**
+  - `app`: built from the Dockerfile. `ports: 3000:3000` so LAN phones connect directly; the walkie-talkie replacement must not depend on the venue's internet uplink. `init: true` makes tini PID 1, so SIGTERM reaches node and `docker compose down` takes about 0.4 s instead of the 10 s timeout. `restart: unless-stopped`.
+  - `tunnel`: `cloudflare/cloudflared:latest` with `tunnel --no-autoupdate run`. `TUNNEL_TOKEN` comes from `.env` (cloudflared reads this variable natively). `depends_on: app: condition: service_healthy`, so the tunnel never routes to a booting app. The ingress target (`http://app:3000`) is set in the Cloudflare dashboard, because token tunnels are remotely managed.
+  - **`${TUNNEL_TOKEN}` instead of `${TUNNEL_TOKEN:?…}`:** the strict form made *every* Compose command fail without a token (`logs`, `ps`, `up app` for LAN-only use). The plain form only warns, and cloudflared fails with a clear message.
+- **`.env.example`** was added and `.env` was added to `.gitignore`.
+
+### Codebase review: findings & fixes
+- **Socket listener audit:** all 5 client→server events (`request_initial_state`, `update_status`, `trigger_sos`, `take_sos`, `resolve_sos`) have server listeners. The single server→client event (`state`) is handled by both pages. No listener was missing.
+- **🐛 Crash on `null` payload (fixed):** handlers destructured with `({ id } = {})`, and that default only applies to `undefined`. `socket.emit('trigger_sos', null)` threw inside the Socket.io event handler and **killed the process**, which matters once the server is reachable through the tunnel. Fix: an `onMutation(socket, event, handler)` wrapper turns any non-object payload into `{}`.
+- **🐛 Optimistic UI could get stuck (fixed):** rejected events produced no response, so a client that applied an optimistic change the server refused stayed out of sync until the next broadcast. Handlers now return `true`/`false`. `true` → broadcast to everyone; `false` → `socket.emit('state')` to the sender only, which rolls the client back.
+- `update_status` now only broadcasts when a value actually changed. Re-sending the same status no longer causes a broadcast.
+- **`GET /`** returned 404 and now redirects to `/staff.html`.
+
+### Verified
+- Integration test against the **Docker container**, with two socket clients: initial state (7 stands, `hasQueue: true`), the server surviving `null`/string/number payloads on all 4 mutation events, broadcasts reaching the other client, a rejected event resyncing only the sender, handler trimming, and resolve. **7/7 passing.**
+- `app` container reports `healthy`. The tunnel container waits for that, then (without a token) fails with a clear cloudflared error. `GET /` → 302 `/staff.html`.
+- Not verified: a live tunnel connection, because no real token was available.
+
+### Documentation
+- **`README.md`** is now the full project reference: description, architecture, stack, design tokens, data structure, Socket.io API, stand URL API, staff UI, local and Docker/Cloudflare setup, security notes, and known limitations.
+- This log is kept as the stage-by-stage decision history, as the project rules require.
+
+### Open items / suggestions
+- Protect the tunnel hostname with **Cloudflare Access**, because the PIN is client-side only.
+- Optional JSON-file persistence (`fs`) so a restart doesn't wipe live state.
+- PWA manifest + service worker for a real "install" experience.
+- Decide whether `take_sos` should be first-wins instead of last-wins.

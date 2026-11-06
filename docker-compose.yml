@@ -1,0 +1,24 @@
+services:
+  app:
+    build: .
+    restart: unless-stopped
+    init: true # forwards SIGTERM to node so `docker compose down` is instant
+    environment:
+      - PORT=3000
+    # Published on the host so phones on the local WiFi can connect directly
+    # (http://<pc-ip>:3000) with zero internet round-trip. Remove if you only
+    # want access through the tunnel.
+    ports:
+      - "3000:3000"
+
+  tunnel:
+    image: cloudflare/cloudflared:latest
+    restart: unless-stopped
+    # Token-based (remotely managed) tunnel. The public hostname → service
+    # mapping is set in the Cloudflare dashboard and must point to http://app:3000
+    command: tunnel --no-autoupdate run
+    environment:
+      - TUNNEL_TOKEN=${TUNNEL_TOKEN} # from .env (see .env.example)
+    depends_on:
+      app:
+        condition: service_healthy

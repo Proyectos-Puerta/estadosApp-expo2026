@@ -9,6 +9,7 @@ const app = express();
 const server = http.createServer(app);
 const io = new Server(server);
 
+app.get('/', (req, res) => res.redirect('/staff.html'));
 app.use(express.static(path.join(__dirname, 'public')));
 
 // ---------------------------------------------------------------------------
@@ -43,46 +44,65 @@ const broadcastState = () => io.emit('state', stands);
 // ---------------------------------------------------------------------------
 // Socket.io events
 // ---------------------------------------------------------------------------
+
+// Registers a mutation handler. The handler gets a guaranteed object payload
+// (a null/non-object payload would otherwise crash the process on destructuring)
+// and returns true if it changed state. On change → broadcast to everyone;
+// on rejection → resend the real state to the sender only, so its optimistic
+// UI update gets rolled back.
+const onMutation = (socket, event, handler) => {
+  socket.on(event, (payload) => {
+    const data = payload && typeof payload === 'object' ? payload : {};
+    if (handler(data)) broadcastState();
+    else socket.emit('state', stands);
+  });
+};
+
 io.on('connection', (socket) => {
   socket.on('request_initial_state', () => {
     socket.emit('state', stands);
   });
 
-  // payload: { id, status, hasQueue? }
-  socket.on('update_status', ({ id, status, hasQueue } = {}) => {
+  // payload: { id, status?, hasQueue? }
+  onMutation(socket, 'update_status', ({ id, status, hasQueue }) => {
     const stand = findStand(id);
-    if (!stand) return;
-    if (status !== undefined) {
-      if (!VALID_STATUSES.includes(status)) return;
+    if (!stand) return false;
+    if (status !== undefined && !VALID_STATUSES.includes(status)) return false;
+    let changed = false;
+    if (status !== undefined && stand.status !== status) {
       stand.status = status;
+      changed = true;
     }
-    if (typeof hasQueue === 'boolean') stand.hasQueue = hasQueue;
-    broadcastState();
+    if (typeof hasQueue === 'boolean' && stand.hasQueue !== hasQueue) {
+      stand.hasQueue = hasQueue;
+      changed = true;
+    }
+    return changed;
   });
 
   // payload: { id }
-  socket.on('trigger_sos', ({ id } = {}) => {
+  onMutation(socket, 'trigger_sos', ({ id }) => {
     const stand = findStand(id);
-    if (!stand || stand.incident.active) return;
+    if (!stand || stand.incident.active) return false;
     stand.incident = { active: true, handler: null };
-    broadcastState();
+    return true;
   });
 
   // payload: { id, handler }
-  socket.on('take_sos', ({ id, handler } = {}) => {
+  onMutation(socket, 'take_sos', ({ id, handler }) => {
     const stand = findStand(id);
-    if (!stand || !stand.incident.active) return;
-    if (typeof handler !== 'string' || !handler.trim()) return;
+    if (!stand || !stand.incident.active) return false;
+    if (typeof handler !== 'string' || !handler.trim()) return false;
     stand.incident.handler = handler.trim().slice(0, 40);
-    broadcastState();
+    return true;
   });
 
   // payload: { id }
-  socket.on('resolve_sos', ({ id } = {}) => {
+  onMutation(socket, 'resolve_sos', ({ id }) => {
     const stand = findStand(id);
-    if (!stand || !stand.incident.active) return;
+    if (!stand || !stand.incident.active) return false;
     stand.incident = { active: false, handler: null };
-    broadcastState();
+    return true;
   });
 });
 
