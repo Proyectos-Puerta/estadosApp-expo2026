@@ -17,6 +17,96 @@ It is an internal staff tool, not public-facing. It runs on a small PC on the ve
 
 ---
 
+## 🇦🇷 Guía de uso (español)
+
+Guía rápida para el equipo que opera la app el día de la Muestra. El resto de este README (en inglés) es la referencia técnica.
+
+### Arrancar el servidor
+En la PC que va a quedar conectada al WiFi del evento:
+
+```bash
+npm install      # solo la primera vez
+npm start        # arranca en el puerto 3000
+```
+
+- Para ver la IP de la PC: `ipconfig` → "Dirección IPv4" (por ejemplo `192.168.0.18`). Todos los links de abajo usan `http://<IP>:3000`.
+- Para frenarlo: `Ctrl + C` en la terminal.
+- **No hace falta internet.** Alcanza con que la PC y los celulares estén en el mismo WiFi.
+
+### Rutas
+
+| Ruta | Para quién | Qué hace |
+|---|---|---|
+| `/` | Staff | Redirige a `/staff.html`. |
+| `/staff.html` | Coordinadores | Torre de control: mapa del lugar + estado de todos los stands + SOS. |
+| `/stand.html?id=<id>` | Celular de cada stand | Botones de tránsito (Libre / Normal / Explotado) + botón SOS. |
+| `/stand.html?id=<id>&queue=false` | Stands sin fila | Solo el botón SOS, ocupando toda la pantalla. |
+
+**Parámetros de `/stand.html`:**
+- `id` (obligatorio): el stand que controla ese celular (ver tabla de abajo). Si falta o no existe, aparece "Stand no encontrado".
+- `queue` (opcional): solo el valor exacto `false` oculta los botones de tránsito. Si no se pone, se muestran. En la torre de control ese stand aparece como "Sin fila".
+
+### Links de cada stand
+
+| Stand | `id` | Link | Zona del mapa |
+|---|---|---|---|
+| VJ Pentágono | `vjpentagono` | `http://<IP>:3000/stand.html?id=vjpentagono` | Zaramella (arriba) |
+| Dibunautas | `dibunautas` | `http://<IP>:3000/stand.html?id=dibunautas` | Zaramella (abajo) |
+| Videojuego | `videojuego` | `http://<IP>:3000/stand.html?id=videojuego` | Mapping |
+| Mapping | `mapping` | `http://<IP>:3000/stand.html?id=mapping` | Mapping |
+| Robótica | `robotica` | `http://<IP>:3000/stand.html?id=robotica` | Hall |
+| Animación en LSA | `lsa` | `http://<IP>:3000/stand.html?id=lsa` | Patio |
+| Sharea | `sharea` | `http://<IP>:3000/stand.html?id=sharea` | CCH |
+| Empleabilidad (VR Nivel 5) | `empleabilidad` | `http://<IP>:3000/stand.html?id=empleabilidad` | CCH |
+| VR Algoritmo | `vralgoritmo` | `http://<IP>:3000/stand.html?id=vralgoritmo` | CCH |
+| Audio | `audio` | `http://<IP>:3000/stand.html?id=audio` | Audio |
+
+Para agregar, renombrar o mover stands: editar `STAND_CONFIG` en `server.js` y reiniciar el servidor.
+
+### Cómo se usa: celular del stand
+1. Abrir el link del stand y tocar "Agregar a pantalla de inicio", así queda como una app.
+2. Configurar el **tiempo de apagado de pantalla al máximo** (el navegador no puede mantenerla prendida por sí solo sin HTTPS).
+3. Tocar el estado del tránsito cuando cambie:
+   - **Libre** (cyan): sin gente esperando.
+   - **Normal** (amarillo): tránsito moderado.
+   - **Explotado** (magenta): lleno o con demora.
+4. **⚠️ SOS / AUXILIO** para pedir ayuda. El botón muestra en qué va el pedido:
+   - "SOS enviado · esperando": todavía nadie lo tomó.
+   - "🏃 *Nombre* va en camino": alguien del staff ya va.
+   - El SOS solo lo puede cerrar el staff.
+
+El punto de arriba a la derecha indica la conexión: cyan = "En línea", magenta titilando = "Sin conexión". Sin conexión los botones se desactivan, y al volver el WiFi se resincroniza solo.
+
+### Cómo se usa: torre de control (staff)
+1. Entrar a `http://<IP>:3000` e ingresar el **PIN: `2026`**. Se pide cada vez que se abre la página. Para cambiarlo, editar `STAFF_PIN` en `public/staff.html`.
+2. La primera vez pide el nombre. Queda guardado en el celular y se puede cambiar con "cambiar" en el encabezado.
+3. **Mapa:** cada zona se pinta según su estado:
+   - Cyan = libre · Amarillo = normal · Magenta = explotado
+   - **Magenta titilando = SOS activo**
+   - Gris = sin datos (por ejemplo, stands sin fila)
+   - Si una zona tiene varios stands, muestra el peor estado. Un SOS siempre tiene prioridad.
+4. **Tocar una zona** filtra las tarjetas y muestra solo los stands de esa zona. Se quita tocándola de nuevo o con "Ver todos". En celulares el mapa se desliza hacia los costados.
+5. **Tarjetas:** cada stand muestra su tránsito con el color del borde. Con un SOS:
+   - **🏃 VOY YO**: tomás el incidente y el stand ve tu nombre.
+   - **✅ CERRAR INCIDENTE**: aparece solo para quien lo tomó, una vez resuelto.
+   - "En camino: *Nombre*": otra persona ya lo tomó.
+6. **Alertas:** cuando entra un SOS nuevo, el celular vibra (Android) y suena un triple bip (todos, incluido iPhone). El sonido se habilita al tocar el PIN. No suena con la pantalla bloqueada, y en iPhone el modo silencio lo apaga.
+
+### Guardado del estado (`state.json`)
+- Cada cambio se guarda en `state.json`. Si la PC se reinicia o el servidor se cae, al volver a correr `npm start` todo vuelve como estaba, SOS abiertos incluidos.
+- **Para arrancar el evento de cero: borrar `state.json` antes de `npm start`.**
+
+### Checklist del día del evento
+1. PC enchufada y con la suspensión desactivada.
+2. Conectarse al WiFi del evento y anotar la IP con `ipconfig`. Si se puede, reservar esa IP en el router para que los links no cambien.
+3. En Windows, poner la red WiFi como **Privada** y aceptar el permiso del firewall para Node.js la primera vez. Sin esto, los celulares no se conectan.
+4. Borrar `state.json` si quedó con datos de prueba y correr `npm start`.
+5. Abrir cada link en el celular de su stand y configurar la pantalla para que no se apague.
+6. Staff: entrar con el PIN en cada celular.
+7. Prueba final: mandar un SOS desde un stand y confirmar que llega a todos los celulares del staff.
+
+---
+
 ## Features
 
 - **Stand view** (`/stand.html`): huge one-hand buttons for traffic (**Libre / Normal / Explotado**) and an always-visible **⚠️ SOS / AUXILIO** button. The SOS button shows live feedback: "SOS enviado · esperando", then "🏃 Ana va en camino".
