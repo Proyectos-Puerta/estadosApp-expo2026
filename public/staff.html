@@ -6,11 +6,10 @@
   <meta name="theme-color" content="#0a0a0a" />
   <title>Torre de Control · Muestra 26</title>
 
-  <link rel="preconnect" href="https://fonts.googleapis.com" />
-  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
-  <link href="https://fonts.googleapis.com/css2?family=Poppins:wght@400;600;800&display=swap" rel="stylesheet" />
+  <!-- Everything is served from /vendor so the app works on a WiFi router with no internet -->
+  <link href="/vendor/fonts/poppins.css" rel="stylesheet" />
 
-  <script src="https://cdn.tailwindcss.com/3.4.17"></script>
+  <script src="/vendor/tailwind-3.4.17.js"></script>
   <script>
     tailwind.config = {
       theme: {
@@ -127,6 +126,34 @@
       if (navigator.vibrate) navigator.vibrate(pattern);
     };
 
+    // iPhones can't vibrate from a web page, so a new SOS also beeps.
+    // Browsers only allow sound after a tap, so every tap (starting with the
+    // PIN keypad) creates/resumes the audio context.
+    let audioCtx = null;
+    const unlockAudio = () => {
+      try {
+        audioCtx ??= new (window.AudioContext || window.webkitAudioContext)();
+        if (audioCtx.state === 'suspended') audioCtx.resume();
+      } catch {}
+    };
+    ['click', 'touchend'].forEach((type) => document.addEventListener(type, unlockAudio, { passive: true }));
+
+    const sosBeep = () => {
+      if (!audioCtx || audioCtx.state !== 'running') return;
+      const t = audioCtx.currentTime;
+      [0, 0.25, 0.5].forEach((offset) => {
+        const osc = audioCtx.createOscillator();
+        const gain = audioCtx.createGain();
+        osc.type = 'square';
+        osc.frequency.value = 880;
+        gain.gain.setValueAtTime(0.2, t + offset);
+        gain.gain.exponentialRampToValueAtTime(0.001, t + offset + 0.18);
+        osc.connect(gain).connect(audioCtx.destination);
+        osc.start(t + offset);
+        osc.stop(t + offset + 0.2);
+      });
+    };
+
     const storage = {
       get(key) { try { return localStorage.getItem(key); } catch { return null; } },
       set(key, value) { try { localStorage.setItem(key, value); } catch {} },
@@ -208,6 +235,7 @@
               const wasActive = new Set(this.stands.filter((s) => s.incident.active).map((s) => s.id));
               if (stands.some((s) => s.incident.active && !wasActive.has(s.id))) {
                 vibrate([200, 100, 200, 100, 200]);
+                sosBeep();
               }
             }
             this.stands = stands;
@@ -266,7 +294,7 @@
       };
     }
   </script>
-  <script defer src="https://cdn.jsdelivr.net/npm/alpinejs@3.14.9/dist/cdn.min.js"></script>
+  <script defer src="/vendor/alpine-3.14.9.min.js"></script>
 </head>
 
 <body class="bg-p18Dark text-white font-sans">

@@ -6,11 +6,10 @@
   <meta name="theme-color" content="#0a0a0a" />
   <title>Stand · Muestra 26</title>
 
-  <link rel="preconnect" href="https://fonts.googleapis.com" />
-  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
-  <link href="https://fonts.googleapis.com/css2?family=Poppins:wght@400;600;800&display=swap" rel="stylesheet" />
+  <!-- Everything is served from /vendor so the app works on a WiFi router with no internet -->
+  <link href="/vendor/fonts/poppins.css" rel="stylesheet" />
 
-  <script src="https://cdn.tailwindcss.com/3.4.17"></script>
+  <script src="/vendor/tailwind-3.4.17.js"></script>
   <script>
     tailwind.config = {
       theme: {
@@ -116,7 +115,7 @@
       };
     }
   </script>
-  <script defer src="https://cdn.jsdelivr.net/npm/alpinejs@3.14.9/dist/cdn.min.js"></script>
+  <script defer src="/vendor/alpine-3.14.9.min.js"></script>
 </head>
 
 <body class="bg-p18Dark text-white font-sans">
@@ -128,7 +127,7 @@
         <p class="text-5xl">🚫</p>
         <p class="text-xl font-semibold">Stand no encontrado</p>
         <p class="text-white/60 text-sm">
-          Usa una URL como <code class="text-p18Cyan">/stand.html?id=stand-1</code>
+          Usa una URL como <code class="text-p18Cyan">/stand.html?id=robotica</code>
           <span x-show="id"> · ID recibido: <code class="text-p18Magenta" x-text="id"></code></span>
         </p>
       </div>

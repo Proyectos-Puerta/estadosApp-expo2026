@@ -10,6 +10,9 @@ RUN npm ci --omit=dev && npm cache clean --force
 COPY server.js ./
 COPY public ./public
 
+# Let the non-root user write state.json (the state backup) in /app
+RUN chown node:node /app
+
 USER node
 EXPOSE 3000
 

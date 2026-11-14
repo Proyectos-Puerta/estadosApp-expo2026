@@ -8,7 +8,7 @@ It is an internal staff tool, not public-facing. It runs on a small PC on the ve
  Stand phones                     Small PC (Docker)                  Coordinators
 ┌──────────────┐  Socket.io   ┌──────────────────────────┐  Socket.io  ┌──────────────┐
 │ stand.html   │◄────────────►│ app  (Node + Express +   │◄───────────►│ staff.html   │
-│ ?id=stand-3  │   LAN WiFi   │       Socket.io, RAM)    │             │ PIN + name   │
+│ ?id=robotica │   LAN WiFi   │       Socket.io, RAM)    │             │ PIN + name   │
 └──────────────┘              │          ▲               │             └──────────────┘
                               │          │ http://app:3000              ▲
                               │ tunnel (cloudflared) ────┼──► Cloudflare ┘ (off-site / 4G)
@@ -23,7 +23,9 @@ It is an internal staff tool, not public-facing. It runs on a small PC on the ve
 - **Staff control tower** (`/staff.html`): a PIN-gated live grid of every stand. Card colors follow traffic status, and a card flashes magenta during an SOS. Coordinators claim an incident with **Voy yo** and close it with **Cerrar Incidente**.
 - **Zero latency:** state lives in RAM and every change is pushed to every client instantly over WebSockets.
 - **Resilient clients:** automatic reconnect with a full resync, a visible connection indicator, and buttons disabled while offline.
-- **Haptic feedback** on Android (`navigator.vibrate`), including an alert pattern on the staff device when a new SOS arrives.
+- **SOS alerts on staff phones:** vibration on Android (`navigator.vibrate`) plus a triple beep on every phone, iPhones included.
+- **Works without internet:** Tailwind, Alpine and the Poppins font are served from `public/vendor/`, so only the local WiFi is needed.
+- **Survives restarts:** every change is saved to `state.json` and restored on startup.
 
 ## Tech Stack
 
@@ -31,9 +33,9 @@ It is an internal staff tool, not public-facing. It runs on a small PC on the ve
 |---|---|---|
 | Runtime | Node.js 24 (Alpine in Docker) | |
 | Server | Express 5 + Socket.io 4 | The only two npm dependencies. |
-| Frontend | Vanilla HTML + Alpine.js 3.14.9 + Tailwind CSS 3.4.17 (play CDN) | No build step. Edit the HTML and reload. |
-| Font | Poppins (Google Fonts) | |
-| Storage | In-memory JS array | No database. **State resets when the server restarts.** |
+| Frontend | Vanilla HTML + Alpine.js 3.14.9 + Tailwind CSS 3.4.17 (play CDN script) | No build step. Edit the HTML and reload. Both files are self-hosted in `public/vendor/`. |
+| Font | Poppins 400/600/800, latin subset | Self-hosted in `public/vendor/fonts/`. |
+| Storage | In-memory JS array, mirrored to `state.json` | No database. RAM is the source of truth; the file is a backup restored on startup. |
 | Infra | Docker Compose + Cloudflare Tunnel (`cloudflared`) | |
 
 The Socket.io browser client is served by the server itself at `/socket.io/socket.io.js`, so its version always matches the server.
@@ -58,7 +60,9 @@ Cyberpunk/workshop style: dark surfaces, thick visible borders, and neon glow on
 ├── server.js              # Express static server + Socket.io + in-memory state
 ├── public/
 │   ├── stand.html         # Stand UI (mobile, one-hand)
-│   └── staff.html         # Staff control tower
+│   ├── staff.html         # Staff control tower + floor plan map
+│   └── vendor/            # Self-hosted Tailwind, Alpine and Poppins (no internet needed)
+├── state.json             # Created at runtime: state backup (gitignored)
 ├── Dockerfile             # node:24-alpine production image
 ├── docker-compose.yml     # app + cloudflared tunnel
 ├── .env.example           # TUNNEL_TOKEN template
@@ -70,12 +74,12 @@ Cyberpunk/workshop style: dark surfaces, thick visible borders, and neon glow on
 
 ## Data Structure
 
-The server holds one array of 7 stands in RAM:
+The server holds one array of 10 stands in RAM:
 
 ```js
 {
-  id: 'stand-1',          // string: stable key used in URLs and events
-  name: 'Stand 1',        // string: display name
+  id: 'robotica',         // string: stable key used in URLs and events
+  name: 'Robótica',       // string: display name
   zone: 'zona-vjpentagono', // string: floor-plan zone (SVG <g id>) shown on the staff map
   status: 'libre',        // 'libre' | 'normal' | 'explotado'
   hasQueue: true,         // boolean: false = stand only has SOS (no traffic)
@@ -87,9 +91,40 @@ The server holds one array of 7 stands in RAM:
 ```
 
 - **Traffic** and **incident** are independent. A stand can be `explotado` and have an SOS at the same time.
-- Initial state: `libre`, `hasQueue: true`, no incident.
-- IDs are `stand-1` … `stand-7`. To rename stands or move them on the map, edit the `STAND_CONFIG` array (`{ name, zone }`) in `server.js`. The array length sets the number of stands. IDs follow array position, so reordering the array changes which name each ID gets.
-- Valid zones: `zona-vjpentagono`, `zona-dibunautas`, `zona-mapping`, `zona-robotica`, `zona-lsa`, `zona-cch`, `zona-audio`. Several stands can share a zone. The current names and zones are placeholders.
+- Initial state: `libre`, `hasQueue: true`, no incident (or whatever `state.json` holds, see below).
+- Stands are defined in the `STAND_CONFIG` array (`{ id, name, zone }`) in `server.js`:
+
+| `id` | Name | Map zone |
+|---|---|---|
+| `vjpentagono` | VJ Pentágono | `zona-vjpentagono` (Zaramella) |
+| `dibunautas` | Dibunautas | `zona-dibunautas` (Zaramella) |
+| `videojuego` | Videojuego | `zona-mapping` |
+| `mapping` | Mapping | `zona-mapping` |
+| `robotica` | Robótica | `zona-robotica` (Hall) |
+| `lsa` | Animación en LSA | `zona-lsa` (Patio) |
+| `sharea` | Sharea | `zona-cch` |
+| `empleabilidad` | Empleabilidad (VR Nivel 5) | `zona-cch` |
+| `vralgoritmo` | VR Algoritmo | `zona-cch` |
+| `audio` | Audio | `zona-audio` |
+
+- Several stands can share a zone. Valid zones are the `<g id>`s in the staff map: `zona-vjpentagono`, `zona-dibunautas`, `zona-mapping`, `zona-robotica`, `zona-lsa`, `zona-cch`, `zona-audio`.
+
+### State backup (`state.json`)
+- Every accepted change is written to `state.json` next to `server.js` (override with `STATE_FILE=/path/file.json`). On startup the server restores `status`, `hasQueue` and open incidents from it.
+- `id`, `name` and `zone` always come from `STAND_CONFIG`, so you can edit the config and restart without losing state. Stands removed from the config are ignored.
+- **To start the event clean, delete `state.json`** before `npm start`. A corrupt file is ignored with a warning, and a failed write only logs a warning; the live app keeps running.
+
+---
+
+## Event-day checklist (local `npm` + venue WiFi)
+
+1. **PC:** plugged in, with sleep turned off.
+2. **IP:** run `ipconfig` after joining the venue WiFi and use that IPv4 address in every link. A DHCP reservation in the router keeps it fixed, so links never break.
+3. **Firewall:** set the WiFi network profile to **Private** on Windows and allow Node.js when Windows asks on the first `npm start`. If you skip this, phones can't connect.
+4. **Clean start:** delete `state.json` if it holds old or test data, then run `npm start`.
+5. **Stand phones:** open their URL, "Add to Home Screen", and set the screen timeout to the maximum.
+6. **Staff phones:** enter the PIN. That tap also unlocks the SOS beep.
+7. **Test:** trigger an SOS from one stand and check that every staff phone gets it.
 
 ---
 
@@ -117,12 +152,12 @@ The server holds one array of 7 stands in RAM:
 
 | Param | Values | Default | Effect |
 |---|---|---|---|
-| `id` | `stand-1` … `stand-7` | — (required) | Which stand this device controls. Missing or unknown → "Stand no encontrado" screen. |
+| `id` | a stand id from the table above, e.g. `robotica` | — (required) | Which stand this device controls. Missing or unknown → "Stand no encontrado" screen. |
 | `queue` | `true` \| `false` | `true` | `false` hides the 3 traffic buttons and the SOS button fills the screen. Any value other than the exact string `false` counts as `true`. |
 
 ```
-/stand.html?id=stand-1                → traffic buttons + SOS
-/stand.html?id=stand-5&queue=false    → SOS only
+/stand.html?id=robotica               → traffic buttons + SOS
+/stand.html?id=audio&queue=false      → SOS only
 ```
 
 The `queue` param is the **source of truth** for the stand's `hasQueue`. When the stand page connects, it pushes `hasQueue` to the server if the value differs, so the staff board shows "Sin fila" for that stand. The sync runs once per connection, so two devices opened with conflicting URLs can't overwrite each other in a loop.
@@ -145,7 +180,7 @@ The `queue` param is the **source of truth** for the stand's `hasQueue`. When th
 | SOS, handled by **you** | Flashing | **✅ Cerrar Incidente** → `resolve_sos` |
 | SOS, handled by someone else | Flashing | "En camino: *Nombre*" (no actions) |
 
-A banner shows the number of active incidents, and staff phones vibrate when a new SOS comes in.
+A banner shows the number of active incidents. When a new SOS comes in, staff phones vibrate (Android) and play a triple beep (all phones). Browsers only allow sound after a tap, so the PIN keypad unlocks it. The beep does not play while the phone is locked or the page is in the background, and an iPhone's silent switch mutes it.
 
 **Floor plan map** (above the cards): every zone is painted with its status: cyan (libre), yellow (normal), magenta (explotado), flashing magenta (active SOS), or slate gray (no stands, or no stand in the zone reports traffic). When several stands share a zone, an SOS wins over traffic, and otherwise the worst traffic among stands with `hasQueue: true` is shown. Tap a zone to filter the cards to that zone; tap it again or press "Ver todos" to clear the filter. On narrow phones the map scrolls sideways inside its box.
 
@@ -166,7 +201,9 @@ npm run dev        # same, auto-restarts on file changes (node --watch)
 Find the PC's LAN IP (`ip a` on Linux, `ipconfig` on Windows) and open the app from phones on the same WiFi:
 
 - Staff: `http://<pc-ip>:3000/` (redirects to the staff board)
-- Stands: `http://<pc-ip>:3000/stand.html?id=stand-1`, and so on
+- Stands: `http://<pc-ip>:3000/stand.html?id=robotica`, and so on (ids in the table above)
+
+The router does **not** need internet access. See the event-day checklist below.
 
 ### Option B — Docker + Cloudflare Tunnel
 
@@ -195,7 +232,7 @@ docker compose logs -f tunnel   # look for "Registered tunnel connection"
 **Useful commands**
 ```bash
 docker compose up -d app        # LAN only, no tunnel
-docker compose restart app      # ⚠️ resets all stand state (RAM only)
+docker compose restart app      # state survives (state.json inside the container; lost on rebuild)
 docker compose down
 docker compose up -d --build    # after editing code
 ```
@@ -213,9 +250,9 @@ Cloudflare Tunnels support WebSockets natively, so no extra configuration is nee
 
 ## Known Limitations
 
-- **No persistence:** restarting the server or container resets all stands to `libre` with no incidents. An optional JSON-file backup using `fs` is a planned enhancement.
 - **Not installable as a PWA yet:** there is no `manifest.json` or service worker. "Add to Home Screen" still works as a bookmark.
-- **iOS has no vibration:** Safari does not implement `navigator.vibrate`. It is skipped without any error.
+- **iOS has no vibration:** Safari does not implement `navigator.vibrate`. Staff iPhones rely on the beep.
+- **Stand screens can lock:** the Wake Lock API only works on HTTPS or localhost, so it can't keep screens on over `http://<pc-ip>`. Set each stand phone's screen timeout to the maximum instead.
 - **Simultaneous "Voy yo":** if two coordinators claim the same SOS at the same moment, the last one to reach the server becomes the handler. Both screens converge to that result.
 - Tailwind's play CDN logs a console warning recommending a build step for production. This is expected: it is the accepted trade-off for having no build step.
 

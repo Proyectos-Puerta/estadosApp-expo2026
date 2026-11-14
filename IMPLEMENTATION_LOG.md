@@ -244,3 +244,38 @@ Rendered in headless Edge against a live server, with state seeded through `sock
 
 ### Follow-up: Zaramella split into two zones (2026-11-14)
 VJ Pentágono and Dibunautas share the Zaramella room but are separate booths. The single `zona-zaramella` area is now two interactive zones, each half the height of the room: `zona-vjpentagono` (y 35–200) and `zona-dibunautas` (y 200–365). Each zone has its own status, color and filter. The `zoneStatuses` logic is generic, so it needed no change. Only `ZONE_LABELS`, the SVG and the server's `STAND_CONFIG` were updated. Placeholder assignments: Stand 1 → VJ Pentágono, Stand 7 → Dibunautas (it moved out of CCH, so every zone has at least one stand).
+
+---
+
+## Stage 6 — Event-day hardening: real stands, offline assets, state backup, SOS beep (2026-11-14) ✅
+
+The app will run with plain `npm start` on one PC, reached by phones over the venue WiFi router. This stage removes the remaining ways that setup could fail on the day.
+
+### 1. Real stand list
+`STAND_CONFIG` is now `{ id, name, zone }` with the 10 real stands. IDs are explicit and readable (`robotica`, `sharea`…) instead of `stand-N`, so stand URLs are `/stand.html?id=robotica`, and reordering the config no longer changes which stand an id points to. The venue zones map onto the SVG: Zaramella → `zona-vjpentagono` / `zona-dibunautas`, Mapping → `zona-mapping` (Videojuego + Mapping), Hall → `zona-robotica`, Patio → `zona-lsa`, CCH → `zona-cch` (Sharea + Empleabilidad + VR Algoritmo), Audio → `zona-audio`.
+
+### 2. No internet dependency
+The pages loaded Tailwind and Alpine from CDNs and Poppins from Google Fonts. On a router without internet, phones would get an unstyled page with no working buttons. All of them now live in `public/vendor/`:
+- `tailwind-3.4.17.js` (the same play-CDN script, ~400 KB) and `alpine-3.14.9.min.js`. These are the same versions as before, downloaded once.
+- `fonts/poppins-{400,600,800}.woff2` (latin subset, ~8 KB each, covering Spanish accents, ñ, ¿ and ¡) plus a small `poppins.css`.
+No npm package or build step was added. Both pages now make no external requests.
+
+### 3. State backup to `state.json`
+- `broadcastState()` (which runs after every accepted change) also runs `fs.writeFileSync(STATE_FILE, …)`. At 10 stands that's about 2 KB per write, and a few per second at most.
+- On startup, `loadState()` restores only `status`, `hasQueue` and active incidents, validating each one. `id`, `name` and `zone` always come from the config, so config edits apply on restart. Unknown ids are skipped.
+- **Failure modes:** a missing file means a fresh start, silently. A corrupt file means a fresh start with a warning. A write error is logged once and never crashes the server, because the live app matters more than the backup.
+- `STATE_FILE` env var to override the path. Added to `.gitignore` and `.dockerignore`. The Dockerfile now runs `chown node:node /app`, so the non-root user can write it.
+- **Reset = delete `state.json`.**
+
+### 4. SOS beep for iPhones
+iOS Safari has no `navigator.vibrate`, so iPhone staff got no SOS alert at all. A new SOS now also plays three short 880 Hz square-wave beeps through the Web Audio API, alongside the existing vibration. Browsers only allow audio after a user gesture, so a document-level `click`/`touchend` listener creates and resumes the `AudioContext`. The PIN keypad is the first such tap, so every staff phone is unlocked before the board even appears. This adds no audio files.
+
+### Not done: screen Wake Lock
+`navigator.wakeLock` only exists in secure contexts (HTTPS or localhost). Phones on `http://192.168.x.x` never get it, so the code would do nothing in this deployment. Instead: set each stand phone's screen timeout to the maximum (added to the README's event-day checklist).
+
+### Verified
+- `/vendor/*` files are served with 200, and `grep` finds no `https://` resources left in the pages.
+- State was seeded over Socket.io: traffic on 4 stands, Audio without a queue, an SOS on Dibunautas, and an SOS on Sharea taken by "Luis". `state.json` matched. After a **server restart** the log printed `Restored state from …state.json`, and the staff board (headless Edge, 1280 px) showed everything restored, including "En camino: Luis", with all 10 stands colored correctly on the map.
+- `/stand.html?id=empleabilidad` rendered with the real name, the local Poppins font and Tailwind.
+- The test `state.json` was deleted afterwards.
+- **Not verified:** the beep. Headless browsers can't play sound and have no real user tap, so it needs a quick check on a real phone.
