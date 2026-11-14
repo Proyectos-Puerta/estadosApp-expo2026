@@ -76,6 +76,7 @@ The server holds one array of 7 stands in RAM:
 {
   id: 'stand-1',          // string: stable key used in URLs and events
   name: 'Stand 1',        // string: display name
+  zone: 'zona-vjpentagono', // string: floor-plan zone (SVG <g id>) shown on the staff map
   status: 'libre',        // 'libre' | 'normal' | 'explotado'
   hasQueue: true,         // boolean: false = stand only has SOS (no traffic)
   incident: {
@@ -87,7 +88,8 @@ The server holds one array of 7 stands in RAM:
 
 - **Traffic** and **incident** are independent. A stand can be `explotado` and have an SOS at the same time.
 - Initial state: `libre`, `hasQueue: true`, no incident.
-- IDs are `stand-1` … `stand-7`. To rename stands, edit the `STAND_NAMES` array in `server.js`. The array length sets the number of stands. IDs follow array position, so reordering the array changes which name each ID gets.
+- IDs are `stand-1` … `stand-7`. To rename stands or move them on the map, edit the `STAND_CONFIG` array (`{ name, zone }`) in `server.js`. The array length sets the number of stands. IDs follow array position, so reordering the array changes which name each ID gets.
+- Valid zones: `zona-vjpentagono`, `zona-dibunautas`, `zona-mapping`, `zona-robotica`, `zona-lsa`, `zona-cch`, `zona-audio`. Several stands can share a zone. The current names and zones are placeholders.
 
 ---
 
@@ -144,6 +146,8 @@ The `queue` param is the **source of truth** for the stand's `hasQueue`. When th
 | SOS, handled by someone else | Flashing | "En camino: *Nombre*" (no actions) |
 
 A banner shows the number of active incidents, and staff phones vibrate when a new SOS comes in.
+
+**Floor plan map** (above the cards): every zone is painted with its status: cyan (libre), yellow (normal), magenta (explotado), flashing magenta (active SOS), or slate gray (no stands, or no stand in the zone reports traffic). When several stands share a zone, an SOS wins over traffic, and otherwise the worst traffic among stands with `hasQueue: true` is shown. Tap a zone to filter the cards to that zone; tap it again or press "Ver todos" to clear the filter. On narrow phones the map scrolls sideways inside its box.
 
 ---
 

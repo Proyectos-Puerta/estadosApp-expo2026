@@ -205,3 +205,42 @@ Rendered in headless Firefox. Checked: the PIN screen, the wrong-PIN state, the 
 - Optional JSON-file persistence (`fs`) so a restart doesn't wipe live state.
 - PWA manifest + service worker for a real "install" experience.
 - Decide whether `take_sos` should be first-wins instead of last-wins.
+
+---
+
+## Stage 5 — Interactive floor plan on the staff board (2026-11-14) ✅
+
+The staff board now shows the venue floor plan (`docs/planosvg.svg`, traced from `docs/Plano-P18---stefy.jpg`) above the cards, with every zone painted in real time.
+
+### What was built
+- **Backend:** `STAND_NAMES` became `STAND_CONFIG = [{ name, zone }]`. Each stand now carries a `zone` that matches a `<g id>` in the SVG. This is the only server change; no events changed. **The names and zones are placeholders** until the real stand list is confirmed.
+- **`staffMap()` Alpine component** in `staff.html`. The SVG is inlined. The six `zona-*` groups are interactive; Mauri and Baños/Coord stay static. The component takes three "props", passed as functions so Alpine keeps them reactive:
+  - `zoneStatuses()` → `{ [zoneId]: 'libre' | 'normal' | 'explotado' | 'sos' }`
+  - `selectedZone()` → zoneId or `null`
+  - `onZoneClick(zoneId)`
+- **Zone status** (`staffApp.zoneStatuses` getter): an active SOS wins. Otherwise the zone shows the worst traffic among its stands that have `hasQueue: true`. A zone with no data is left out and drawn slate gray (`#334155`).
+- **Click:** filters the card grid to that zone and scrolls to it. Tapping the same zone again, or "Ver todos", clears the filter. Each card also shows its zone name.
+
+### Visual rules
+| Zone status | Fill |
+|---|---|
+| `libre` | `#14DDF1` cyan |
+| `normal` | `#F1D74E` yellow |
+| `explotado` | `#EF0787` magenta |
+| `sos` | magenta, fill-opacity flashing 1 ↔ 0.25 (0.7 s, same rhythm as `.sos-alarm`) |
+| no data | `#334155` |
+
+The fill is at `fill-opacity: 0.8` and goes to 1 on hover or keyboard focus, with `cursor: pointer`. A selected zone gets a white 5px stroke. Labels have a dark `paint-order: stroke` outline, so white text stays readable on cyan and yellow, and they ignore pointer events so taps reach the group. Zones are `role="button"` with `tabindex="0"`, Enter/Space activation, and an `aria-label` that reads the status.
+
+### Technical decisions
+1. **Alpine, not React.** The original brief asked for a React component. The project rules require vanilla HTML + Alpine with no build step, so the component follows the same props + callback API in Alpine.
+2. **P18 palette instead of green/yellow/red.** The brief suggested Tailwind green/yellow/red. The map uses the same strict cyan/yellow/magenta as the cards, so a color means the same thing everywhere on the board.
+3. **Filter instead of a modal.** Tapping a zone reuses the existing cards, including their Voy yo / Cerrar Incidente actions, instead of duplicating them in a bottom sheet.
+4. **The zone lives on the server**, next to the stand name, so a stand's name and its place on the map are set in one spot.
+5. **Mobile:** the SVG has `min-width: 600px` and scrolls sideways inside its own box. At full phone width the 920-unit plan would shrink its labels to about 6 px. The page itself does not scroll horizontally.
+
+### Verified
+Rendered in headless Edge against a live server, with state seeded through `socket.io-client` (run from outside the project): Zaramella normal, Mapping libre, Robótica explotado, LSA with an SOS (flashing), CCH with normal + explotado (shows explotado), and Audio with no queue (gray). At 1280 px every zone had the right color. With the `zona-cch` filter, only Stand 5 and Stand 7 were shown. At the smallest headless width (496 px) the page `scrollWidth` was 481 px, so there is no page-level overflow.
+
+### Follow-up: Zaramella split into two zones (2026-11-14)
+VJ Pentágono and Dibunautas share the Zaramella room but are separate booths. The single `zona-zaramella` area is now two interactive zones, each half the height of the room: `zona-vjpentagono` (y 35–200) and `zona-dibunautas` (y 200–365). Each zone has its own status, color and filter. The `zoneStatuses` logic is generic, so it needed no change. Only `ZONE_LABELS`, the SVG and the server's `STAND_CONFIG` were updated. Placeholder assignments: Stand 1 → VJ Pentágono, Stand 7 → Dibunautas (it moved out of CCH, so every zone has at least one stand).

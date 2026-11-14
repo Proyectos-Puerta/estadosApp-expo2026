@@ -44,6 +44,26 @@
       50%      { border-color: #ffffff; box-shadow: 0 0 6px 0 #EF0787;  background-color: rgba(239, 7, 135, 0.05); }
     }
     .sos-alarm { animation: sos-alarm 0.7s ease-in-out infinite; }
+
+    /* ---- Floor plan map ---- */
+    .staff-map text {
+      pointer-events: none;
+      /* Dark outline so labels stay readable on cyan/yellow/magenta fills */
+      paint-order: stroke;
+      stroke: #0a0a0a;
+      stroke-width: 3px;
+      stroke-linejoin: round;
+    }
+    .zone { cursor: pointer; outline: none; }
+    .zone-shape { fill-opacity: 0.8; transition: fill 0.25s, fill-opacity 0.15s; }
+    .zone:hover .zone-shape,
+    .zone:focus-visible .zone-shape { fill-opacity: 1; }
+    .zone-selected .zone-shape { stroke: #ffffff; stroke-width: 5; }
+    @keyframes zone-sos {
+      0%, 100% { fill-opacity: 1; }
+      50%      { fill-opacity: 0.25; }
+    }
+    .zone-sos .zone-shape { animation: zone-sos 0.7s ease-in-out infinite; }
   </style>
 
   <!-- Served by the Socket.io server itself; io() is only called after the PIN check -->
@@ -57,6 +77,51 @@
       normal:    { label: 'Normal',    text: 'text-p18Yellow',  card: 'border-p18Yellow shadow-[0_0_15px_#F1D74E]' },
       explotado: { label: 'Explotado', text: 'text-p18Magenta', card: 'border-p18Magenta shadow-[0_0_15px_#EF0787]' },
     };
+
+    // ---- Floor plan ------------------------------------------------------
+    // Zone ids match the <g id> in the SVG and the `zone` field each stand gets from server.js
+    const ZONE_LABELS = {
+      'zona-vjpentagono': 'VJ Pentágono',
+      'zona-dibunautas':  'Dibunautas',
+      'zona-mapping':   'Videojuego Mapping',
+      'zona-robotica':  'Robótica',
+      'zona-lsa':       'Animación en LSA',
+      'zona-cch':       'CCH',
+      'zona-audio':     'Audio',
+    };
+    const ZONE_FILL = {
+      libre:     '#14DDF1',
+      normal:    '#F1D74E',
+      explotado: '#EF0787',
+      sos:       '#EF0787', // also flashes (.zone-sos)
+    };
+    const ZONE_IDLE_FILL = '#334155'; // no stands / no traffic data
+    const TRAFFIC_RANK = { libre: 0, normal: 1, explotado: 2 };
+
+    // Reusable map component. "Props" are passed as functions so they stay reactive:
+    //   zoneStatuses(): { [zoneId]: 'libre' | 'normal' | 'explotado' | 'sos' }
+    //   selectedZone(): zoneId | null
+    //   onZoneClick(zoneId)
+    function staffMap({ zoneStatuses, selectedZone = () => null, onZoneClick = () => {} }) {
+      return {
+        fill(zoneId) {
+          return ZONE_FILL[zoneStatuses()[zoneId]] || ZONE_IDLE_FILL;
+        },
+        zoneClass(zoneId) {
+          return {
+            'zone-sos': zoneStatuses()[zoneId] === 'sos',
+            'zone-selected': selectedZone() === zoneId,
+          };
+        },
+        label(zoneId) {
+          const status = zoneStatuses()[zoneId];
+          return `${ZONE_LABELS[zoneId]}: ${status === 'sos' ? 'SOS activo' : (status || 'sin datos')}`;
+        },
+        click(zoneId) {
+          onZoneClick(zoneId);
+        },
+      };
+    }
 
     const vibrate = (pattern) => {
       if (navigator.vibrate) navigator.vibrate(pattern);
@@ -80,6 +145,8 @@
         connected: false,
         socket: null,
         traffic: TRAFFIC,
+        zoneLabels: ZONE_LABELS,
+        selectedZone: null,
 
         // ---- PIN ----------------------------------------------------------
         pressDigit(d) {
@@ -150,6 +217,31 @@
 
         get activeSosCount() {
           return this.stands.filter((s) => s.incident.active).length;
+        },
+
+        // One status per zone: an active SOS wins, otherwise the worst traffic among
+        // stands that report it (hasQueue). Zones with no data are left out → gray.
+        get zoneStatuses() {
+          const out = {};
+          for (const s of this.stands) {
+            if (!s.zone || out[s.zone] === 'sos') continue;
+            if (s.incident.active) out[s.zone] = 'sos';
+            else if (s.hasQueue && !(TRAFFIC_RANK[out[s.zone]] >= TRAFFIC_RANK[s.status])) out[s.zone] = s.status;
+          }
+          return out;
+        },
+
+        get visibleStands() {
+          return this.selectedZone ? this.stands.filter((s) => s.zone === this.selectedZone) : this.stands;
+        },
+
+        // Tapping a zone filters the cards below to that zone; tapping it again clears it
+        selectZone(zoneId) {
+          vibrate(15);
+          this.selectedZone = this.selectedZone === zoneId ? null : zoneId;
+          if (this.selectedZone) {
+            this.$nextTick(() => this.$refs.standGrid?.scrollIntoView({ behavior: 'smooth', block: 'start' }));
+          }
         },
 
         cardClass(stand) {
@@ -258,12 +350,105 @@
 
       <p x-show="!loaded" class="text-center text-white/60 py-10">Conectando…</p>
 
-      <div class="grid gap-4 grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4">
-        <template x-for="stand in stands" :key="stand.id">
+      <!-- ===== Floor plan (StaffMap) ===== -->
+      <div x-show="loaded"
+           x-data="staffMap({ zoneStatuses: () => zoneStatuses, selectedZone: () => selectedZone, onZoneClick: (z) => selectZone(z) })"
+           class="staff-map rounded-2xl border-2 border-p18Purple bg-white/[0.03] p-2 overflow-x-auto">
+        <svg viewBox="0 0 920 420" xmlns="http://www.w3.org/2000/svg" class="w-full h-auto min-w-[600px] select-none">
+          <!-- Building outline -->
+          <polygon points="30,30 820,30 890,90 890,390 30,370" fill="#1e293b" stroke="#94a3b8" stroke-width="4" />
+
+          <!-- ZONE 1A: VJ Pentágono (Zaramella room, top half) -->
+          <g id="zona-vjpentagono" class="zone" :class="zoneClass('zona-vjpentagono')" role="button" tabindex="0"
+             :aria-label="label('zona-vjpentagono')" @click="click('zona-vjpentagono')"
+             @keydown.enter.prevent="click('zona-vjpentagono')" @keydown.space.prevent="click('zona-vjpentagono')">
+            <rect class="zone-shape" x="35" y="35" width="145" height="165" :fill="fill('zona-vjpentagono')" stroke="#0f172a" stroke-width="2" />
+            <text x="107" y="125" fill="#fff" font-size="15" font-weight="bold" text-anchor="middle">VJ Pentágono</text>
+          </g>
+
+          <!-- ZONE 1B: Dibunautas (Zaramella room, bottom half) -->
+          <g id="zona-dibunautas" class="zone" :class="zoneClass('zona-dibunautas')" role="button" tabindex="0"
+             :aria-label="label('zona-dibunautas')" @click="click('zona-dibunautas')"
+             @keydown.enter.prevent="click('zona-dibunautas')" @keydown.space.prevent="click('zona-dibunautas')">
+            <rect class="zone-shape" x="35" y="200" width="145" height="165" :fill="fill('zona-dibunautas')" stroke="#0f172a" stroke-width="2" />
+            <text x="107" y="290" fill="#fff" font-size="15" font-weight="bold" text-anchor="middle">Dibunautas</text>
+          </g>
+
+          <!-- ZONE 2: Videojuego Mapping -->
+          <g id="zona-mapping" class="zone" :class="zoneClass('zona-mapping')" role="button" tabindex="0"
+             :aria-label="label('zona-mapping')" @click="click('zona-mapping')"
+             @keydown.enter.prevent="click('zona-mapping')" @keydown.space.prevent="click('zona-mapping')">
+            <rect class="zone-shape" x="185" y="35" width="135" height="125" :fill="fill('zona-mapping')" stroke="#0f172a" stroke-width="2" />
+            <text x="252" y="95" fill="#fff" font-size="14" font-weight="bold" text-anchor="middle">Videojuego</text>
+            <text x="252" y="113" fill="#fff" font-size="14" font-weight="bold" text-anchor="middle">Mapping</text>
+          </g>
+
+          <!-- Non-interactive areas (Mauri / Baños / Coord) -->
+          <rect x="325" y="35" width="95" height="90" fill="#1e293b" stroke="#0f172a" stroke-width="2" />
+          <text x="372" y="85" fill="#94a3b8" font-size="12" text-anchor="middle">Mauri</text>
+          <rect x="185" y="210" width="235" height="158" fill="#1e293b" stroke="#0f172a" stroke-width="2" />
+          <text x="302" y="295" fill="#94a3b8" font-size="13" text-anchor="middle">Baños / Coord</text>
+
+          <!-- ZONE 3: Robótica / Hall -->
+          <g id="zona-robotica" class="zone" :class="zoneClass('zona-robotica')" role="button" tabindex="0"
+             :aria-label="label('zona-robotica')" @click="click('zona-robotica')"
+             @keydown.enter.prevent="click('zona-robotica')" @keydown.space.prevent="click('zona-robotica')">
+            <polygon class="zone-shape" points="425,35 585,35 585,195 425,195" :fill="fill('zona-robotica')" stroke="#0f172a" stroke-width="2" />
+            <text x="505" y="90" fill="#fff" font-size="16" font-weight="bold" text-anchor="middle">Robótica</text>
+            <text x="505" y="135" fill="#e2e8f0" font-size="13" text-anchor="middle">(Hall)</text>
+          </g>
+
+          <!-- ZONE 4: Animación en LSA -->
+          <g id="zona-lsa" class="zone" :class="zoneClass('zona-lsa')" role="button" tabindex="0"
+             :aria-label="label('zona-lsa')" @click="click('zona-lsa')"
+             @keydown.enter.prevent="click('zona-lsa')" @keydown.space.prevent="click('zona-lsa')">
+            <rect class="zone-shape" x="475" y="200" width="110" height="173" :fill="fill('zona-lsa')" stroke="#0f172a" stroke-width="2" />
+            <text x="530" y="280" fill="#fff" font-size="14" font-weight="bold" text-anchor="middle">Animación</text>
+            <text x="530" y="298" fill="#fff" font-size="14" font-weight="bold" text-anchor="middle">en LSA</text>
+          </g>
+
+          <!-- ZONE 5: CCH (Sharea + Empleabilidad + VR Algoritmo) -->
+          <g id="zona-cch" class="zone" :class="zoneClass('zona-cch')" role="button" tabindex="0"
+             :aria-label="label('zona-cch')" @click="click('zona-cch')"
+             @keydown.enter.prevent="click('zona-cch')" @keydown.space.prevent="click('zona-cch')">
+            <polygon class="zone-shape" points="590,35 818,35 885,92 885,320 755,320 755,280 590,280" :fill="fill('zona-cch')" stroke="#0f172a" stroke-width="2" />
+            <text x="720" y="95" fill="#fff" font-size="15" font-weight="bold" text-anchor="middle">Sharea</text>
+            <text x="720" y="150" fill="#e2e8f0" font-size="13" text-anchor="middle">(CCH)</text>
+            <text x="715" y="235" fill="#fff" font-size="15" font-weight="bold" text-anchor="middle">Empleabilidad</text>
+            <text x="845" y="175" fill="#fff" font-size="14" font-weight="bold" text-anchor="middle" transform="rotate(90 845 175)">VR Algoritmo</text>
+          </g>
+
+          <!-- ZONE 6: Audio -->
+          <g id="zona-audio" class="zone" :class="zoneClass('zona-audio')" role="button" tabindex="0"
+             :aria-label="label('zona-audio')" @click="click('zona-audio')"
+             @keydown.enter.prevent="click('zona-audio')" @keydown.space.prevent="click('zona-audio')">
+            <rect class="zone-shape" x="645" y="285" width="105" height="92" :fill="fill('zona-audio')" stroke="#0f172a" stroke-width="2" />
+            <text x="697" y="335" fill="#fff" font-size="14" font-weight="bold" text-anchor="middle">Audio</text>
+          </g>
+        </svg>
+      </div>
+
+      <!-- Active zone filter -->
+      <div x-show="selectedZone" class="flex items-center justify-between gap-3 rounded-2xl border-2 border-white/20 px-4 py-2">
+        <p class="text-sm text-white/60">Zona: <span class="font-extrabold text-white" x-text="zoneLabels[selectedZone]"></span></p>
+        <button type="button" @click="selectedZone = null"
+                class="rounded-xl border-2 border-p18Cyan px-3 py-1 text-sm font-semibold text-p18Cyan active:scale-95 transition-all">
+          Ver todos
+        </button>
+      </div>
+
+      <div x-ref="standGrid" class="grid gap-4 grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 scroll-mt-28">
+        <p x-show="loaded && selectedZone && visibleStands.length === 0" class="text-white/50 col-span-full text-center py-6">
+          No hay stands asignados a esta zona.
+        </p>
+        <template x-for="stand in visibleStands" :key="stand.id">
           <article class="rounded-2xl border-4 bg-white/[0.03] p-4 flex flex-col gap-3 transition-colors"
                    :class="cardClass(stand)">
             <div class="flex items-start justify-between gap-2">
-              <h2 class="text-2xl font-extrabold leading-tight" x-text="stand.name"></h2>
+              <div class="min-w-0">
+                <h2 class="text-2xl font-extrabold leading-tight" x-text="stand.name"></h2>
+                <p x-show="stand.zone" class="text-xs uppercase tracking-wider text-white/40" x-text="zoneLabels[stand.zone]"></p>
+              </div>
               <span x-show="stand.incident.active"
                     class="shrink-0 rounded-full bg-p18Magenta px-3 py-1 text-xs font-extrabold uppercase">SOS</span>
             </div>

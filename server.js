@@ -17,19 +17,25 @@ app.use(express.static(path.join(__dirname, 'public')));
 // ---------------------------------------------------------------------------
 const VALID_STATUSES = ['libre', 'normal', 'explotado'];
 
-const STAND_NAMES = [
-  'Stand 1',
-  'Stand 2',
-  'Stand 3',
-  'Stand 4',
-  'Stand 5',
-  'Stand 6',
-  'Stand 7',
+// `zone` = the <g id> of the area on the staff floor plan (public/staff.html).
+// Several stands can share a zone; the map shows the worst status among them.
+// Valid zones: zona-vjpentagono, zona-dibunautas, zona-mapping, zona-robotica,
+// zona-lsa, zona-cch, zona-audio.
+// TODO: placeholder names/zones — replace with the real stand list.
+const STAND_CONFIG = [
+  { name: 'Stand 1', zone: 'zona-vjpentagono' },
+  { name: 'Stand 2', zone: 'zona-mapping' },
+  { name: 'Stand 3', zone: 'zona-robotica' },
+  { name: 'Stand 4', zone: 'zona-lsa' },
+  { name: 'Stand 5', zone: 'zona-cch' },
+  { name: 'Stand 6', zone: 'zona-audio' },
+  { name: 'Stand 7', zone: 'zona-dibunautas' },
 ];
 
-const stands = STAND_NAMES.map((name, i) => ({
+const stands = STAND_CONFIG.map(({ name, zone }, i) => ({
   id: `stand-${i + 1}`,
   name,
+  zone,
   status: 'libre',
   hasQueue: true, // matches stand.html default (queue param missing = true)
   incident: { active: false, handler: null },
