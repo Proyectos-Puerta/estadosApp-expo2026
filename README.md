@@ -78,22 +78,25 @@ Para agregar, renombrar o mover stands: editar `STAND_CONFIG` en `server.js` y r
 El punto de arriba a la derecha indica la conexión: cyan = "En línea", magenta titilando = "Sin conexión". Sin conexión los botones se desactivan, y al volver el WiFi se resincroniza solo.
 
 ### Cómo se usa: torre de control (staff)
-1. Entrar a `http://<IP>:3000` e ingresar el **PIN: `2026`**. Se pide cada vez que se abre la página. Para cambiarlo, editar `STAFF_PIN` en `public/staff.html`.
+1. Entrar a `http://<IP>:3000` e ingresar el **PIN: `2026`**. Se pide una sola vez por celular: queda guardado y al recargar entra directo. Para cambiarlo, editar `STAFF_PIN` en `public/staff.html` (al cambiarlo, todos los celulares lo vuelven a pedir).
 2. La primera vez pide el nombre. Queda guardado en el celular y se puede cambiar con "cambiar" en el encabezado.
 3. **Mapa:** cada zona se pinta según su estado:
    - Cyan = libre · Amarillo = normal · Magenta = explotado
    - **Magenta titilando = SOS activo**
-   - Gris = sin datos (por ejemplo, stands sin fila)
-   - Si una zona tiene varios stands, muestra el peor estado. Un SOS siempre tiene prioridad.
+   - Gris = sin datos (por ejemplo, stands sin fila o con el celular desconectado)
+   - **📵 en la zona** = al menos un stand de esa zona tiene el celular desconectado (pantalla bloqueada, sin batería o fuera del WiFi).
+   - Si una zona tiene varios stands, muestra el peor estado. Un SOS siempre tiene prioridad. El tránsito de un stand desconectado no se tiene en cuenta porque puede estar desactualizado.
 4. **Tocar una zona** filtra las tarjetas y muestra solo los stands de esa zona. Se quita tocándola de nuevo o con "Ver todos". En celulares el mapa se desliza hacia los costados.
-5. **Tarjetas:** cada stand muestra su tránsito con el color del borde. Con un SOS:
-   - **🏃 VOY YO**: tomás el incidente y el stand ve tu nombre.
+5. **Tarjetas:** cada stand muestra su tránsito con el color del borde y hace cuánto lo actualizó ("hace 5 min"). Si el celular del stand está desconectado, la tarjeta tiene borde punteado y dice **📵 Sin conexión**: lo que muestra es el último dato conocido. Con un SOS, la tarjeta muestra **⏱ SOS hace m:ss** y:
+   - **🏃 VOY YO**: tomás el incidente y el stand ve tu nombre. Gana el primero que toca: si otra persona ya lo tomó, tu pantalla se corrige sola.
    - **✅ CERRAR INCIDENTE**: aparece solo para quien lo tomó, una vez resuelto.
    - "En camino: *Nombre*": otra persona ya lo tomó.
-6. **Alertas:** cuando entra un SOS nuevo, el celular vibra (Android) y suena un triple bip (todos, incluido iPhone). El sonido se habilita al tocar el PIN. No suena con la pantalla bloqueada, y en iPhone el modo silencio lo apaga.
+   - **↩ Liberar** (con confirmación): saca a quien lo tomó y el SOS vuelve a "sin asignar", para que otra persona lo tome. Sirve si no podés ir, o si a quien lo tomó se le murió el celular.
+   - **✖ Cerrar** (con confirmación): cerrar un SOS que tomó otra persona. Usarlo solo si ya está resuelto y esa persona no lo puede cerrar.
+6. **Alertas:** cuando entra un SOS nuevo, el celular vibra (Android) y suena un triple bip (todos, incluido iPhone). **Mientras haya algún SOS sin asignar, la alarma se repite cada 10 segundos.** El navegador solo permite sonido después de tocar la pantalla: si aparece el cartel amarillo "🔇 Tocá acá para activar el sonido", tocarlo. No suena con la pantalla bloqueada, y en iPhone el modo silencio lo apaga.
 
 ### Guardado del estado (`state.json`)
-- Cada cambio se guarda en `state.json`. Si la PC se reinicia o el servidor se cae, al volver a correr `npm start` todo vuelve como estaba, SOS abiertos incluidos.
+- Cada cambio se guarda en `state.json` (la escritura es atómica: si la PC se apaga en medio, queda la versión anterior entera). Si la PC se reinicia o el servidor se cae, al volver a correr `npm start` todo vuelve como estaba, SOS abiertos incluidos.
 - **Para arrancar el evento de cero: borrar `state.json` antes de `npm start`.**
 
 ### Checklist del día del evento
@@ -102,8 +105,9 @@ El punto de arriba a la derecha indica la conexión: cyan = "En línea", magenta
 3. En Windows, poner la red WiFi como **Privada** y aceptar el permiso del firewall para Node.js la primera vez. Sin esto, los celulares no se conectan.
 4. Borrar `state.json` si quedó con datos de prueba y correr `npm start`.
 5. Abrir cada link en el celular de su stand y configurar la pantalla para que no se apague.
-6. Staff: entrar con el PIN en cada celular.
-7. Prueba final: mandar un SOS desde un stand y confirmar que llega a todos los celulares del staff.
+6. Staff: entrar con el PIN en cada celular y tocar la pantalla una vez para habilitar el sonido (no debe quedar el cartel amarillo 🔇).
+7. En la torre de control, confirmar que **ningún stand dice 📵 Sin conexión**.
+8. Prueba final: mandar un SOS desde un stand y confirmar que llega a todos los celulares del staff.
 
 ---
 
@@ -112,6 +116,8 @@ El punto de arriba a la derecha indica la conexión: cyan = "En línea", magenta
 - **Stand view** (`/stand.html`): huge one-hand buttons for traffic (**Libre / Normal / Explotado**) and an always-visible **⚠️ SOS / AUXILIO** button. The SOS button shows live feedback: "SOS enviado · esperando", then "🏃 Ana va en camino".
 - **Staff control tower** (`/staff.html`): a PIN-gated live grid of every stand. Card colors follow traffic status, and a card flashes magenta during an SOS. Coordinators claim an incident with **Voy yo** and close it with **Cerrar Incidente**.
 - **Zero latency:** state lives in RAM and every change is pushed to every client instantly over WebSockets.
+- **Stand presence:** staff see which stand phones are disconnected (📵) within ~15 s, and how long ago each stand last updated its traffic.
+- **Incident safety:** first "Voy yo" wins, elapsed SOS timer, a repeating alarm every 10 s while any SOS is unassigned, and "Liberar / Cerrar" escape hatches for stuck incidents.
 - **Resilient clients:** automatic reconnect with a full resync, a visible connection indicator, and buttons disabled while offline.
 - **SOS alerts on staff phones:** vibration on Android (`navigator.vibrate`) plus a triple beep on every phone, iPhones included.
 - **Works without internet:** Tailwind, Alpine and the Poppins font are served from `public/vendor/`, so only the local WiFi is needed.
@@ -173,9 +179,12 @@ The server holds one array of 10 stands in RAM:
   zone: 'zona-vjpentagono', // string: floor-plan zone (SVG <g id>) shown on the staff map
   status: 'libre',        // 'libre' | 'normal' | 'explotado'
   hasQueue: true,         // boolean: false = stand only has SOS (no traffic)
+  updatedAt: null,        // number | null: ms timestamp of the last traffic status change
+  online: false,          // boolean: at least one stand device connected (live only, never restored)
   incident: {
     active: false,        // boolean: SOS in progress?
-    handler: null         // string | null: staff member handling it
+    handler: null,        // string | null: staff member handling it
+    since: null           // number | null: ms timestamp when the SOS was triggered
   }
 }
 ```
@@ -200,7 +209,7 @@ The server holds one array of 10 stands in RAM:
 - Several stands can share a zone. Valid zones are the `<g id>`s in the staff map: `zona-vjpentagono`, `zona-dibunautas`, `zona-mapping`, `zona-robotica`, `zona-lsa`, `zona-cch`, `zona-audio`.
 
 ### State backup (`state.json`)
-- Every accepted change is written to `state.json` next to `server.js` (override with `STATE_FILE=/path/file.json`). On startup the server restores `status`, `hasQueue` and open incidents from it.
+- Every accepted change is written to `state.json` next to `server.js` (override with `STATE_FILE=/path/file.json`). On startup the server restores `status`, `hasQueue`, `updatedAt` and open incidents (with their `since`) from it. `online` always starts as `false` and comes from live connections. Writes are atomic (`state.json.tmp` then rename), so a crash mid-write never leaves a truncated file.
 - `id`, `name` and `zone` always come from `STAND_CONFIG`, so you can edit the config and restart without losing state. Stands removed from the config are ignored.
 - **To start the event clean, delete `state.json`** before `npm start`. A corrupt file is ignored with a warning, and a failed write only logs a warning; the live app keeps running.
 
@@ -213,8 +222,9 @@ The server holds one array of 10 stands in RAM:
 3. **Firewall:** set the WiFi network profile to **Private** on Windows and allow Node.js when Windows asks on the first `npm start`. If you skip this, phones can't connect.
 4. **Clean start:** delete `state.json` if it holds old or test data, then run `npm start`.
 5. **Stand phones:** open their URL, "Add to Home Screen", and set the screen timeout to the maximum.
-6. **Staff phones:** enter the PIN. That tap also unlocks the SOS beep.
-7. **Test:** trigger an SOS from one stand and check that every staff phone gets it.
+6. **Staff phones:** enter the PIN (once per phone, it's remembered). Tap the screen if the yellow "🔇 activar el sonido" banner shows, so the SOS beep is unlocked.
+7. **Presence:** check that no stand card shows "📵 Sin conexión".
+8. **Test:** trigger an SOS from one stand and check that every staff phone gets it.
 
 ---
 
@@ -224,17 +234,19 @@ The server holds one array of 10 stands in RAM:
 |---|---|---|---|
 | client → server | `request_initial_state` | — | Replies `state` to the requesting socket only. |
 | client → server | `update_status` | `{ id, status?, hasQueue? }` | Sets traffic `status` and/or `hasQueue`. |
-| client → server | `trigger_sos` | `{ id }` | Opens an incident (`active: true, handler: null`). No-op if one is already active. |
-| client → server | `take_sos` | `{ id, handler }` | Assigns the handler (trimmed, max 40 chars). Requires an active incident. |
-| client → server | `resolve_sos` | `{ id }` | Closes the incident (`active: false, handler: null`). |
-| server → client | `state` | `Stand[]` | The full stands array. |
+| client → server | `trigger_sos` | `{ id }` | Opens an incident (`active: true, handler: null, since: now`). No-op if one is already active. |
+| client → server | `take_sos` | `{ id, handler }` | Assigns the handler (trimmed, max 40 chars). Requires an active incident **with no handler** (first wins). |
+| client → server | `release_sos` | `{ id }` | Un-assigns the handler; the incident stays active and keeps `since`. Requires a handler. |
+| client → server | `resolve_sos` | `{ id }` | Closes the incident (`active: false, handler: null, since: null`). Any client may send it. |
+| server → client | `state` | `Stand[]`, `serverNow` | The full stands array, plus the server clock (ms) so clients can show timers that don't depend on the phone's clock. |
 
 **Rules:**
 - **Accepted change** → `state` is broadcast to **all** clients. The array is small, about 1 KB.
 - **Rejected or no-op event** (unknown id, invalid status, empty handler, inactive incident, malformed payload) → `state` is sent **only to the sender**, which rolls back that client's optimistic UI update. Nobody else gets traffic.
 - Payloads that are not objects (`null`, strings, numbers) are treated as empty and rejected. They cannot crash the server.
 - Clients emit `request_initial_state` on every `connect`, so reconnecting always resyncs.
-- `take_sos` on an incident that already has a handler **overwrites** the handler (last write wins).
+- `take_sos` on an incident that already has a handler is **rejected** (first write wins). Use `release_sos` first to reassign.
+- **Presence:** stand pages connect with `io({ query: { stand: id } })`. The server counts sockets per stand and broadcasts `state` when a stand goes online or offline (not saved to disk). Socket.io runs with `pingInterval: 10000, pingTimeout: 5000`, so a dead connection is detected in about 15 s.
 
 ---
 
@@ -258,21 +270,22 @@ The `queue` param is the **source of truth** for the stand's `hasQueue`. When th
 
 `/` redirects here.
 
-1. **PIN:** on-screen keypad. The PIN is the `STAFF_PIN` constant in `staff.html` (default **`2026`**). It is asked on every page load.
+1. **PIN:** on-screen keypad. The PIN is the `STAFF_PIN` constant in `staff.html` (default **`2026`**). Once accepted it's saved in `localStorage` (`p18_staff_pin`), so reloads skip the keypad. Changing `STAFF_PIN` invalidates every saved session.
 2. **Name:** "Ingresá tu nombre:", asked only the first time. It is saved in `localStorage` (`p18_staff_name`) and can be changed later from the "cambiar" link in the header.
 3. **Board:** the socket connects **only after** the PIN is accepted.
 
 | Card condition | Visual | Action |
 |---|---|---|
-| Libre / Normal / Explotado | Cyan / yellow / magenta border + glow | — |
+| Libre / Normal / Explotado | Cyan / yellow / magenta border + glow, "hace N min" | — |
 | No queue (`hasQueue: false`) | Purple border, "Sin fila" | — |
-| SOS, no handler | Intense magenta/white flashing | **🏃 Voy yo** → `take_sos` with your name |
-| SOS, handled by **you** | Flashing | **✅ Cerrar Incidente** → `resolve_sos` |
-| SOS, handled by someone else | Flashing | "En camino: *Nombre*" (no actions) |
+| Stand device offline | Dashed gray border, "📵 Sin conexión", "último dato" | — |
+| SOS, no handler | Intense magenta/white flashing, "⏱ SOS hace m:ss" | **🏃 Voy yo** → `take_sos` with your name |
+| SOS, handled by **you** | Flashing + timer | **✅ Cerrar Incidente** → `resolve_sos`; **↩ Liberar** (confirm) → `release_sos` |
+| SOS, handled by someone else | Flashing + timer, "En camino: *Nombre*" | **↩ Liberar** (confirm) → `release_sos`; **✖ Cerrar** (confirm) → `resolve_sos` |
 
-A banner shows the number of active incidents. When a new SOS comes in, staff phones vibrate (Android) and play a triple beep (all phones). Browsers only allow sound after a tap, so the PIN keypad unlocks it. The beep does not play while the phone is locked or the page is in the background, and an iPhone's silent switch mutes it.
+A banner shows the number of active incidents. When a new SOS comes in, staff phones vibrate (Android) and play a triple beep (all phones), and the alarm **repeats every 10 s while any SOS is unassigned**. Browsers only allow sound after a tap: the PIN keypad unlocks it, and when the PIN was skipped (saved session) or the browser suspended audio, a yellow "🔇 Tocá acá para activar el sonido" banner asks for a tap. The beep does not play while the phone is locked or the page is in the background, and an iPhone's silent switch mutes it.
 
-**Floor plan map** (above the cards): every zone is painted with its status: cyan (libre), yellow (normal), magenta (explotado), flashing magenta (active SOS), or slate gray (no stands, or no stand in the zone reports traffic). When several stands share a zone, an SOS wins over traffic, and otherwise the worst traffic among stands with `hasQueue: true` is shown. Tap a zone to filter the cards to that zone; tap it again or press "Ver todos" to clear the filter. On narrow phones the map scrolls sideways inside its box.
+**Floor plan map** (above the cards): every zone is painted with its status: cyan (libre), yellow (normal), magenta (explotado), flashing magenta (active SOS), or slate gray (no stands, or no online stand in the zone reports traffic). A 📵 icon marks zones where at least one stand device is offline; offline stands' traffic is ignored because it may be stale. When several stands share a zone, an SOS wins over traffic, and otherwise the worst traffic among stands with `hasQueue: true` is shown. Tap a zone to filter the cards to that zone; tap it again or press "Ver todos" to clear the filter. On narrow phones the map scrolls sideways inside its box.
 
 ---
 
@@ -343,7 +356,8 @@ Cloudflare Tunnels support WebSockets natively, so no extra configuration is nee
 - **Not installable as a PWA yet:** there is no `manifest.json` or service worker. "Add to Home Screen" still works as a bookmark.
 - **iOS has no vibration:** Safari does not implement `navigator.vibrate`. Staff iPhones rely on the beep.
 - **Stand screens can lock:** the Wake Lock API only works on HTTPS or localhost, so it can't keep screens on over `http://<pc-ip>`. Set each stand phone's screen timeout to the maximum instead.
-- **Simultaneous "Voy yo":** if two coordinators claim the same SOS at the same moment, the last one to reach the server becomes the handler. Both screens converge to that result.
+- **Same staff name on two phones:** the handler is matched by name, so two people both called "Ana" would both see "Cerrar Incidente". Ask staff to use distinct names (e.g. "Ana P.").
+- **Stand phones with a cached old page** don't send their stand id and show as "📵 Sin conexión". Reload the stand page once after updating.
 - Tailwind's play CDN logs a console warning recommending a build step for production. This is expected: it is the accepted trade-off for having no build step.
 
 ---

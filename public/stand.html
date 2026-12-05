@@ -69,7 +69,8 @@
         init() {
           if (!this.id) return;
 
-          this.socket = io();
+          // The query tells the server which stand this device is, so staff see it online/offline
+          this.socket = io({ query: { stand: this.id } });
           let syncedQueue = false;
 
           this.socket.on('connect', () => {
@@ -103,7 +104,7 @@
         triggerSos() {
           if (!this.stand || this.stand.incident.active) return;
           vibrate([120, 60, 120]);
-          this.stand.incident = { active: true, handler: null }; // optimistic
+          this.stand.incident = { active: true, handler: null, since: Date.now() }; // optimistic
           this.socket.emit('trigger_sos', { id: this.id });
         },
 

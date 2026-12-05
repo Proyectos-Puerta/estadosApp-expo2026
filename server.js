@@ -8,7 +8,9 @@ const PORT = process.env.PORT || 3000;
 
 const app = express();
 const server = http.createServer(app);
-const io = new Server(server);
+// Faster dead-connection detection than the defaults (25s + 20s): a phone that
+// drops off the WiFi is flagged as offline in ~15s instead of ~45s.
+const io = new Server(server, { pingInterval: 10000, pingTimeout: 5000 });
 
 app.get('/', (req, res) => res.redirect('/staff.html'));
 app.use(express.static(path.join(__dirname, 'public')));
@@ -21,6 +23,7 @@ const VALID_STATUSES = ['libre', 'normal', 'explotado'];
 // `id` is used in the stand URL: /stand.html?id=<id>
 // `zone` is the <g id> of the area on the staff floor plan (public/staff.html).
 // Several stands can share a zone; the map shows the worst status among them.
+// Adding a NEW zone also needs an entry in ZONE_LABELS and a <g> in the SVG (staff.html).
 const STAND_CONFIG = [
   { id: 'vjpentagono',   name: 'VJ Pentágono',               zone: 'zona-vjpentagono' }, // Zaramella
   { id: 'dibunautas',    name: 'Dibunautas',                 zone: 'zona-dibunautas' },  // Zaramella
@@ -40,7 +43,9 @@ const stands = STAND_CONFIG.map(({ id, name, zone }) => ({
   zone,
   status: 'libre',
   hasQueue: true, // matches stand.html default (queue param missing = true)
-  incident: { active: false, handler: null },
+  updatedAt: null, // ms timestamp of the last traffic status change
+  online: false,   // true while at least one stand device is connected (never persisted)
+  incident: { active: false, handler: null, since: null }, // since = ms timestamp of the SOS
 }));
 
 const findStand = (id) => stands.find((s) => s.id === id);
@@ -65,17 +70,26 @@ const loadState = () => {
     if (!stand) continue; // stand was removed from the config
     if (VALID_STATUSES.includes(s.status)) stand.status = s.status;
     if (typeof s.hasQueue === 'boolean') stand.hasQueue = s.hasQueue;
+    if (Number.isFinite(s.updatedAt)) stand.updatedAt = s.updatedAt;
     if (s.incident?.active === true) {
-      stand.incident = { active: true, handler: typeof s.incident.handler === 'string' ? s.incident.handler : null };
+      stand.incident = {
+        active: true,
+        handler: typeof s.incident.handler === 'string' ? s.incident.handler : null,
+        since: Number.isFinite(s.incident.since) ? s.incident.since : Date.now(),
+      };
     }
   }
   console.log(`Restored state from ${STATE_FILE}`);
 };
 
+// Atomic write: a crash mid-write leaves the old state.json intact instead of a
+// truncated file (rename replaces the target in one step, also on Windows).
 let saveWarned = false;
 const saveState = () => {
+  const tmp = `${STATE_FILE}.tmp`;
   try {
-    fs.writeFileSync(STATE_FILE, JSON.stringify(stands, null, 2));
+    fs.writeFileSync(tmp, JSON.stringify(stands, null, 2));
+    fs.renameSync(tmp, STATE_FILE);
   } catch (err) {
     // Never let a disk problem take the live app down; warn once.
     if (!saveWarned) console.warn(`Could not save ${STATE_FILE}:`, err.message);
@@ -85,11 +99,30 @@ const saveState = () => {
 
 loadState();
 
-// Sends the full array to everyone and saves it. With 10 small objects the
-// payload is ~1-2 KB, so full-state broadcasts keep clients trivially in sync.
+// Sends the full array to everyone. With 10 small objects the payload is
+// ~2 KB, so full-state broadcasts keep clients trivially in sync. The second
+// argument is the server clock, so clients can show "SOS hace 3:20" correctly
+// even if the phone's clock is off.
+const emitState = (target) => target.emit('state', stands, Date.now());
+
 const broadcastState = () => {
-  io.emit('state', stands);
+  emitState(io);
   saveState();
+};
+
+// ---- Stand presence -------------------------------------------------------
+// Stand pages connect with io({ query: { stand: id } }). A stand can have more
+// than one device, so we count sockets; it's offline when the count hits 0.
+const standSockets = new Map(); // id -> number of connected sockets
+
+const setPresence = (stand, delta) => {
+  const count = Math.max(0, (standSockets.get(stand.id) || 0) + delta);
+  standSockets.set(stand.id, count);
+  const online = count > 0;
+  if (stand.online !== online) {
+    stand.online = online;
+    emitState(io); // presence is live-only, no need to save it
+  }
 };
 
 // ---------------------------------------------------------------------------
@@ -105,13 +138,19 @@ const onMutation = (socket, event, handler) => {
   socket.on(event, (payload) => {
     const data = payload && typeof payload === 'object' ? payload : {};
     if (handler(data)) broadcastState();
-    else socket.emit('state', stands);
+    else emitState(socket);
   });
 };
 
 io.on('connection', (socket) => {
+  const presenceStand = findStand(socket.handshake.query?.stand);
+  if (presenceStand) {
+    setPresence(presenceStand, +1);
+    socket.on('disconnect', () => setPresence(presenceStand, -1));
+  }
+
   socket.on('request_initial_state', () => {
-    socket.emit('state', stands);
+    emitState(socket);
   });
 
   // payload: { id, status?, hasQueue? }
@@ -122,6 +161,7 @@ io.on('connection', (socket) => {
     let changed = false;
     if (status !== undefined && stand.status !== status) {
       stand.status = status;
+      stand.updatedAt = Date.now();
       changed = true;
     }
     if (typeof hasQueue === 'boolean' && stand.hasQueue !== hasQueue) {
@@ -135,24 +175,38 @@ io.on('connection', (socket) => {
   onMutation(socket, 'trigger_sos', ({ id }) => {
     const stand = findStand(id);
     if (!stand || stand.incident.active) return false;
-    stand.incident = { active: true, handler: null };
+    stand.incident = { active: true, handler: null, since: Date.now() };
     return true;
   });
 
   // payload: { id, handler }
+  // First tap wins: an SOS that already has a handler can't be taken over
+  // (it has to be released with release_sos first).
   onMutation(socket, 'take_sos', ({ id, handler }) => {
     const stand = findStand(id);
-    if (!stand || !stand.incident.active) return false;
+    if (!stand || !stand.incident.active || stand.incident.handler) return false;
     if (typeof handler !== 'string' || !handler.trim()) return false;
     stand.incident.handler = handler.trim().slice(0, 40);
     return true;
   });
 
   // payload: { id }
+  // Escape hatch: un-assigns a taken SOS (e.g. the handler's phone died) so
+  // someone else can take it. The incident stays active and keeps its `since`.
+  onMutation(socket, 'release_sos', ({ id }) => {
+    const stand = findStand(id);
+    if (!stand || !stand.incident.active || !stand.incident.handler) return false;
+    stand.incident.handler = null;
+    return true;
+  });
+
+  // payload: { id }
+  // Any staff member can close an SOS (the UI only offers it behind a confirm()
+  // when they are not the handler).
   onMutation(socket, 'resolve_sos', ({ id }) => {
     const stand = findStand(id);
     if (!stand || !stand.incident.active) return false;
-    stand.incident = { active: false, handler: null };
+    stand.incident = { active: false, handler: null, since: null };
     return true;
   });
 });

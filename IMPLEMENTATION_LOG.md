@@ -279,3 +279,36 @@ iOS Safari has no `navigator.vibrate`, so iPhone staff got no SOS alert at all. 
 - `/stand.html?id=empleabilidad` rendered with the real name, the local Poppins font and Tailwind.
 - The test `state.json` was deleted afterwards.
 - **Not verified:** the beep. Headless browsers can't play sound and have no real user tap, so it needs a quick check on a real phone.
+
+---
+
+## Stage 7 — Event-critical hardening: incident safety, stand presence, repeating alarm (2026-12-05) ✅
+
+Driven by a project review. Docker-related items were skipped on purpose: the event runs natively with `npm start`.
+
+### 1. Incident safety
+- **`take_sos` is now first-wins.** It's rejected when the incident already has a handler, so a stale screen can't silently take over an SOS someone is already running to. The rejected client gets the usual sender-only `state` resync, which rolls back its optimistic update.
+- **New `release_sos { id }`:** un-assigns the handler; the incident stays active and keeps `since`, so the repeating alarm starts again for everyone.
+- **Escape hatches on staff cards** (both behind `confirm()`): **↩ Liberar** on any taken SOS (including your own: "I can't go"), and **✖ Cerrar** on an SOS taken by someone else. This covers a dead handler phone, a handler who left, or one who changed their name (`handler !== username`). `resolve_sos` was already accepted from any client; only the UI was restrictive.
+
+### 2. Stand presence + faster disconnect detection
+- `stand.html` connects with `io({ query: { stand: id } })`. The server counts sockets per stand id (a stand can have several devices) and sets `online` when the count goes 0↔1, emitting `state` without writing to disk. `online` is never restored from `state.json`.
+- `updatedAt` = ms timestamp of the last traffic **status** change (not `hasQueue` syncs). Persisted.
+- Staff card: dashed gray border + "📵 Sin conexión" when offline, and "hace N min" / "último dato, hace N min" / "sin reportes" next to the traffic. Map: a 📵 icon on any zone with an offline stand, and offline stands' traffic no longer colors the zone (it's stale). An SOS still wins.
+- `new Server(server, { pingInterval: 10000, pingTimeout: 5000 })`: a phone that drops off the WiFi is detected in ~15 s instead of ~45 s.
+
+### 3. SOS timer + repeating alarm
+- `incident.since` (server ms timestamp) set on `trigger_sos`, persisted and restored (falls back to "now" for old backups without it).
+- `state` now carries a second argument, `serverNow`. The staff page keeps `clockOffset = serverNow - Date.now()`, so "⏱ SOS hace m:ss" is correct even if a phone's clock is off. `stand.html` ignores the extra argument (backwards compatible).
+- One 1 s `setInterval` on the staff board drives the timers, the sound banner and the alarm: while any SOS is unassigned, vibrate + beep every 10 s (`SOS_REPEAT_MS`). A new SOS alerts immediately and resets that 10 s window, so it never double-beeps.
+
+### 4. UX & persistence polish
+- **PIN remembered:** the accepted PIN is stored in `localStorage` (`p18_staff_pin`) and compared with `STAFF_PIN` in `init()`, so reloads skip the keypad and changing `STAFF_PIN` invalidates old sessions.
+- Side effect: skipping the keypad also skips the tap that unlocks Web Audio. A yellow "🔇 Tocá acá para activar el sonido" banner now shows whenever the `AudioContext` isn't running (also after iOS suspends it).
+- **Atomic `state.json` writes:** write `state.json.tmp`, then `fs.renameSync` over the real file. A crash mid-write keeps the previous complete file.
+
+### Verified
+- Socket integration test (14/14) against a live server with a scratch `STATE_FILE`: `serverNow` present, presence online/offline including the 2-device case, `updatedAt` and `since` set, second `take_sos` rejected and the sender resynced, `release_sos` then retake, malformed `release_sos` payloads ignored, non-handler `resolve_sos`, `state.json` written with no `.tmp` left behind.
+- Restart with a seeded `state.json`: open SOS and `since`/`updatedAt` restored, `online` ignored from the file.
+- Headless Edge (412 px, saved PIN + name in `localStorage`): the board loads without the keypad and with no console errors, and shows the sound banner, the SOS timers, "En camino: Luis" with Liberar/Cerrar, Voy yo, "📵 Sin conexión" cards, "hace 5 min", and 6 📵 zone icons (every zone except the one whose only stand was connected).
+- **Not verified:** the repeating beep and vibration on real phones (headless can't play audio), and the 15 s disconnect timing on real WiFi.
