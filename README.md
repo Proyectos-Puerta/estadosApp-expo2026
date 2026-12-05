@@ -201,12 +201,12 @@ The server holds one array of 10 stands in RAM:
 | `mapping` | Mapping | `zona-mapping` |
 | `robotica` | Robótica | `zona-robotica` (Hall) |
 | `lsa` | Animación en LSA | `zona-lsa` (Patio) |
-| `sharea` | Sharea | `zona-cch` |
-| `empleabilidad` | Empleabilidad (VR Nivel 5) | `zona-cch` |
-| `vralgoritmo` | VR Algoritmo | `zona-cch` |
+| `sharea` | Sharea | `zona-sharea` (CCH) |
+| `empleabilidad` | Empleabilidad (VR Nivel 5) | `zona-empleabilidad` (CCH) |
+| `vralgoritmo` | VR Algoritmo | `zona-vralgoritmo` (CCH) |
 | `audio` | Audio | `zona-audio` |
 
-- Several stands can share a zone. Valid zones are the `<g id>`s in the staff map: `zona-vjpentagono`, `zona-dibunautas`, `zona-mapping`, `zona-robotica`, `zona-lsa`, `zona-cch`, `zona-audio`.
+- Several stands can share a zone. Valid zones are the `<g id>`s in the staff map: `zona-vjpentagono`, `zona-dibunautas`, `zona-mapping`, `zona-robotica`, `zona-lsa`, `zona-sharea`, `zona-empleabilidad`, `zona-vralgoritmo`, `zona-audio`.
 
 ### State backup (`state.json`)
 - Every accepted change is written to `state.json` next to `server.js` (override with `STATE_FILE=/path/file.json`). On startup the server restores `status`, `hasQueue`, `updatedAt` and open incidents (with their `since`) from it. `online` always starts as `false` and comes from live connections. Writes are atomic (`state.json.tmp` then rename), so a crash mid-write never leaves a truncated file.

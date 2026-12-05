@@ -31,9 +31,9 @@ const STAND_CONFIG = [
   { id: 'mapping',       name: 'Mapping',                    zone: 'zona-mapping' },
   { id: 'robotica',      name: 'Robótica',                   zone: 'zona-robotica' },    // Hall
   { id: 'lsa',           name: 'Animación en LSA',           zone: 'zona-lsa' },         // Patio
-  { id: 'sharea',        name: 'Sharea',                     zone: 'zona-cch' },
-  { id: 'empleabilidad', name: 'Empleabilidad (VR Nivel 5)', zone: 'zona-cch' },
-  { id: 'vralgoritmo',   name: 'VR Algoritmo',               zone: 'zona-cch' },
+  { id: 'sharea',        name: 'Sharea',                     zone: 'zona-sharea' },
+  { id: 'empleabilidad', name: 'Empleabilidad (VR Nivel 5)', zone: 'zona-empleabilidad' },
+  { id: 'vralgoritmo',   name: 'VR Algoritmo',               zone: 'zona-vralgoritmo' },
   { id: 'audio',         name: 'Audio',                      zone: 'zona-audio' },
 ];
 

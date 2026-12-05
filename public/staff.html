@@ -88,7 +88,9 @@
       'zona-mapping':   'Videojuego Mapping',
       'zona-robotica':  'Robótica',
       'zona-lsa':       'Animación en LSA',
-      'zona-cch':       'CCH',
+      'zona-sharea':        'Sharea',
+      'zona-empleabilidad': 'Empleabilidad',
+      'zona-vralgoritmo':   'VR Algoritmo',
       'zona-audio':     'Audio',
     };
     const ZONE_FILL = {
@@ -537,16 +539,32 @@
             <text x="565" y="225" font-size="20" text-anchor="middle" x-show="offline('zona-lsa')">📵</text>
           </g>
 
-          <!-- ZONE 5: CCH (Sharea + Empleabilidad + VR Algoritmo) -->
-          <g id="zona-cch" class="zone" :class="zoneClass('zona-cch')" role="button" tabindex="0"
-             :aria-label="label('zona-cch')" @click="click('zona-cch')"
-             @keydown.enter.prevent="click('zona-cch')" @keydown.space.prevent="click('zona-cch')">
-            <polygon class="zone-shape" points="590,35 818,35 885,92 885,320 755,320 755,280 590,280" :fill="fill('zona-cch')" stroke="#0f172a" stroke-width="2" />
-            <text x="720" y="95" fill="#fff" font-size="15" font-weight="bold" text-anchor="middle">Sharea</text>
-            <text x="720" y="150" fill="#e2e8f0" font-size="13" text-anchor="middle">(CCH)</text>
-            <text x="715" y="235" fill="#fff" font-size="15" font-weight="bold" text-anchor="middle">Empleabilidad</text>
-            <text x="845" y="175" fill="#fff" font-size="14" font-weight="bold" text-anchor="middle" transform="rotate(90 845 175)">VR Algoritmo</text>
-            <text x="612" y="62" font-size="20" text-anchor="middle" x-show="offline('zona-cch')">📵</text>
+          <!-- ZONE 5A: Sharea (CCH, top-left) -->
+          <g id="zona-sharea" class="zone" :class="zoneClass('zona-sharea')" role="button" tabindex="0"
+             :aria-label="label('zona-sharea')" @click="click('zona-sharea')"
+             @keydown.enter.prevent="click('zona-sharea')" @keydown.space.prevent="click('zona-sharea')">
+            <rect class="zone-shape" x="590" y="35" width="215" height="120" :fill="fill('zona-sharea')" stroke="#0f172a" stroke-width="2" />
+            <text x="697" y="98" fill="#fff" font-size="15" font-weight="bold" text-anchor="middle">Sharea</text>
+            <text x="697" y="118" fill="#e2e8f0" font-size="12" text-anchor="middle">(CCH)</text>
+            <text x="785" y="60" font-size="20" text-anchor="middle" x-show="offline('zona-sharea')">📵</text>
+          </g>
+
+          <!-- ZONE 5B: Empleabilidad (CCH, bottom-left, above Audio) -->
+          <g id="zona-empleabilidad" class="zone" :class="zoneClass('zona-empleabilidad')" role="button" tabindex="0"
+             :aria-label="label('zona-empleabilidad')" @click="click('zona-empleabilidad')"
+             @keydown.enter.prevent="click('zona-empleabilidad')" @keydown.space.prevent="click('zona-empleabilidad')">
+            <rect class="zone-shape" x="590" y="155" width="215" height="125" :fill="fill('zona-empleabilidad')" stroke="#0f172a" stroke-width="2" />
+            <text x="697" y="223" fill="#fff" font-size="15" font-weight="bold" text-anchor="middle">Empleabilidad</text>
+            <text x="785" y="180" font-size="20" text-anchor="middle" x-show="offline('zona-empleabilidad')">📵</text>
+          </g>
+
+          <!-- ZONE 5C: VR Algoritmo (CCH, right strip incl. angled corner + lower-right next to Audio) -->
+          <g id="zona-vralgoritmo" class="zone" :class="zoneClass('zona-vralgoritmo')" role="button" tabindex="0"
+             :aria-label="label('zona-vralgoritmo')" @click="click('zona-vralgoritmo')"
+             @keydown.enter.prevent="click('zona-vralgoritmo')" @keydown.space.prevent="click('zona-vralgoritmo')">
+            <polygon class="zone-shape" points="805,35 818,35 885,92 885,320 755,320 755,280 805,280" :fill="fill('zona-vralgoritmo')" stroke="#0f172a" stroke-width="2" />
+            <text x="845" y="200" fill="#fff" font-size="14" font-weight="bold" text-anchor="middle" transform="rotate(90 845 200)">VR Algoritmo</text>
+            <text x="865" y="122" font-size="20" text-anchor="middle" x-show="offline('zona-vralgoritmo')">📵</text>
           </g>
 
           <!-- ZONE 6: Audio -->

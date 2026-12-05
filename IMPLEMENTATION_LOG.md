@@ -312,3 +312,11 @@ Driven by a project review. Docker-related items were skipped on purpose: the ev
 - Restart with a seeded `state.json`: open SOS and `since`/`updatedAt` restored, `online` ignored from the file.
 - Headless Edge (412 px, saved PIN + name in `localStorage`): the board loads without the keypad and with no console errors, and shows the sound banner, the SOS timers, "En camino: Luis" with Liberar/Cerrar, Voy yo, "📵 Sin conexión" cards, "hace 5 min", and 6 📵 zone icons (every zone except the one whose only stand was connected).
 - **Not verified:** the repeating beep and vibration on real phones (headless can't play audio), and the 15 s disconnect timing on real WiFi.
+
+## Stage 8 — Split the CCH zone on the staff map (2026-12-05) ✅
+
+- `zona-cch` was one block for 3 stands, so it showed only the worst status among them and filtered all 3 at once. It is now 3 zones, each with its own `<g>` in `public/staff.html` and its own status fill, click/keyboard filter, and 📵 icon in its top-right corner:
+  - `zona-sharea`: top-left rectangle (590,35 → 805,155), with a small "(CCH)" sub-label.
+  - `zona-empleabilidad`: bottom-left rectangle (590,155 → 805,280), above the Audio cutout.
+  - `zona-vralgoritmo`: right strip (x 805–885) that keeps the angled top-right corner and wraps into the lower-right section next to Audio (755–885 × 280–320). Its label is rotated vertically.
+- `STAND_CONFIG` in `server.js`, `ZONE_LABELS`, and the README zone table now use the new ids. `state.json` backups are unaffected: `zone` always comes from `STAND_CONFIG`.
