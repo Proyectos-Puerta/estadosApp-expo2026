@@ -59,9 +59,10 @@ npm start        # arranca en el puerto 3000
 | Sharea | `sharea` | `http://<IP>:3000/stand.html?id=sharea` | CCH |
 | Empleabilidad (VR Nivel 5) | `empleabilidad` | `http://<IP>:3000/stand.html?id=empleabilidad` | CCH |
 | VR Algoritmo | `vralgoritmo` | `http://<IP>:3000/stand.html?id=vralgoritmo` | CCH |
-| Audio | `audio` | `http://<IP>:3000/stand.html?id=audio` | Audio |
 
 Para agregar, renombrar o mover stands: editar `STAND_CONFIG` en `server.js` y reiniciar el servidor.
+
+**Códigos QR** (en `docs/qr/`): `staff.png` abre la torre de control y `stand-<id>.png` abre cada stand. Apuntan a `http://192.168.0.161:3000`; si cambia la IP de la PC hay que generarlos de nuevo.
 
 ### Cómo se usa: celular del stand
 1. Abrir el link del stand y tocar "Agregar a pantalla de inicio", así queda como una app.
@@ -170,7 +171,7 @@ Cyberpunk/workshop style: dark surfaces, thick visible borders, and neon glow on
 
 ## Data Structure
 
-The server holds one array of 10 stands in RAM:
+The server holds one array of 9 stands in RAM:
 
 ```js
 {
@@ -204,9 +205,8 @@ The server holds one array of 10 stands in RAM:
 | `sharea` | Sharea | `zona-sharea` (CCH) |
 | `empleabilidad` | Empleabilidad (VR Nivel 5) | `zona-empleabilidad` (CCH) |
 | `vralgoritmo` | VR Algoritmo | `zona-vralgoritmo` (CCH) |
-| `audio` | Audio | `zona-audio` |
 
-- Several stands can share a zone. Valid zones are the `<g id>`s in the staff map: `zona-vjpentagono`, `zona-dibunautas`, `zona-mapping`, `zona-robotica`, `zona-lsa`, `zona-sharea`, `zona-empleabilidad`, `zona-vralgoritmo`, `zona-audio`.
+- Several stands can share a zone. Valid zones are the `<g id>`s in the staff map: `zona-vjpentagono`, `zona-dibunautas`, `zona-mapping`, `zona-robotica`, `zona-lsa`, `zona-sharea`, `zona-empleabilidad`, `zona-vralgoritmo`.
 
 ### State backup (`state.json`)
 - Every accepted change is written to `state.json` next to `server.js` (override with `STATE_FILE=/path/file.json`). On startup the server restores `status`, `hasQueue`, `updatedAt` and open incidents (with their `since`) from it. `online` always starts as `false` and comes from live connections. Writes are atomic (`state.json.tmp` then rename), so a crash mid-write never leaves a truncated file.
@@ -259,7 +259,7 @@ The server holds one array of 10 stands in RAM:
 
 ```
 /stand.html?id=robotica               → traffic buttons + SOS
-/stand.html?id=audio&queue=false      → SOS only
+/stand.html?id=lsa&queue=false        → SOS only
 ```
 
 The `queue` param is the **source of truth** for the stand's `hasQueue`. When the stand page connects, it pushes `hasQueue` to the server if the value differs, so the staff board shows "Sin fila" for that stand. The sync runs once per connection, so two devices opened with conflicting URLs can't overwrite each other in a loop.

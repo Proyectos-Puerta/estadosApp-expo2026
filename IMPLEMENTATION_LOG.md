@@ -320,3 +320,11 @@ Driven by a project review. Docker-related items were skipped on purpose: the ev
   - `zona-empleabilidad`: bottom-left rectangle (590,155 → 805,280), above the Audio cutout.
   - `zona-vralgoritmo`: right strip (x 805–885) that keeps the angled top-right corner and wraps into the lower-right section next to Audio (755–885 × 280–320). Its label is rotated vertically.
 - `STAND_CONFIG` in `server.js`, `ZONE_LABELS`, and the README zone table now use the new ids. `state.json` backups are unaffected: `zone` always comes from `STAND_CONFIG`.
+
+## Stage 9 — Right side of the staff map, Audio removed, QR codes (2026-12-12) ✅
+
+- `zona-vralgoritmo` is now only the angled top-right corner (805–885 × 35–110).
+- `zona-empleabilidad` is one stepped polygon: the right strip below that cut plus the old Audio block.
+- The space under Sharea is empty, and a static "Regalos" label sits bottom-right.
+- The `audio` stand is gone from `STAND_CONFIG`, `ZONE_LABELS`, the map and the README (9 stands now).
+- `docs/qr/` holds PNG QR codes for `http://192.168.0.161:3000`: `staff.png` plus one `stand-<id>.png` per stand. They are static, so regenerate them if the PC's IP changes.

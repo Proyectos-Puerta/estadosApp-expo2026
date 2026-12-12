@@ -34,7 +34,6 @@ const STAND_CONFIG = [
   { id: 'sharea',        name: 'Sharea',                     zone: 'zona-sharea' },
   { id: 'empleabilidad', name: 'Empleabilidad (VR Nivel 5)', zone: 'zona-empleabilidad' },
   { id: 'vralgoritmo',   name: 'VR Algoritmo',               zone: 'zona-vralgoritmo' },
-  { id: 'audio',         name: 'Audio',                      zone: 'zona-audio' },
 ];
 
 const stands = STAND_CONFIG.map(({ id, name, zone }) => ({
@@ -99,7 +98,7 @@ const saveState = () => {
 
 loadState();
 
-// Sends the full array to everyone. With 10 small objects the payload is
+// Sends the full array to everyone. With 9 small objects the payload is
 // ~2 KB, so full-state broadcasts keep clients trivially in sync. The second
 // argument is the server clock, so clients can show "SOS hace 3:20" correctly
 // even if the phone's clock is off.
