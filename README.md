@@ -66,6 +66,8 @@ npm start        # arranca en el puerto 3000
 
 Para agregar, renombrar o mover stands: editar `STAND_CONFIG` en `server.js` y reiniciar el servidor.
 
+**Empleabilidad:** cualquier link `empleabilidad-lv*` permite que ese celular cambie entre Lv 1–5 desde el encabezado, sin recargar. Mientras esté conectado, los 5 niveles figuran en línea. El borde del selector se pone magenta si otro nivel tiene un SOS activo.
+
 **Códigos QR** (en `docs/qr/`): `staff.png` abre la torre de control y `stand-<id>.png` abre cada stand. Apuntan a `http://192.168.0.161:3000`; si cambia la IP de la PC hay que generarlos de nuevo.
 
 ### Cómo se usa: celular del stand

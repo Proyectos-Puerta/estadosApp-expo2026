@@ -334,3 +334,9 @@ Driven by a project review. Docker-related items were skipped on purpose: the ev
 - The `empleabilidad` stand is now `empleabilidad-lv1` to `empleabilidad-lv5` (13 stands in total), each with its own zone `zona-emp-lv1` to `zona-emp-lv5`.
 - Lv 1 is the bottom block (where Audio was). Lv 2 to Lv 5 are four equal boxes down the right column, below VR Algoritmo. "Regalos" sits under that column.
 - QR codes in `docs/qr/` updated to match.
+
+## Stage 11 — Level switcher for Empleabilidad (2026-12-12) ✅
+
+- `stand.html`: on `empleabilidad-lv1..5` the header title is a dropdown that switches level without reloading and updates `?id=` with `history.replaceState`. Other stands keep a static title.
+- Options show 🚨 for levels with an active SOS, and the dropdown border turns magenta when a level that is not on screen has one.
+- `server.js`: presence accepts `query.stands` (comma-separated) as well as `query.stand`, so one phone marks all 5 levels online.

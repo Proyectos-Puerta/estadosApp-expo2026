@@ -114,7 +114,8 @@ const broadcastState = () => {
 };
 
 // ---- Stand presence -------------------------------------------------------
-// Stand pages connect with io({ query: { stand: id } }). A stand can have more
+// Stand pages connect with io({ query: { stand: id } }), or with
+// { stands: 'id1,id2' } when one phone covers several. A stand can have more
 // than one device, so we count sockets; it's offline when the count hits 0.
 const standSockets = new Map(); // id -> number of connected sockets
 
@@ -146,11 +147,11 @@ const onMutation = (socket, event, handler) => {
 };
 
 io.on('connection', (socket) => {
-  const presenceStand = findStand(socket.handshake.query?.stand);
-  if (presenceStand) {
-    setPresence(presenceStand, +1);
-    socket.on('disconnect', () => setPresence(presenceStand, -1));
-  }
+  const { stand, stands: group } = socket.handshake.query;
+  const ids = typeof group === 'string' ? group.split(',') : [stand];
+  const presenceStands = [...new Set(ids)].map(findStand).filter(Boolean);
+  presenceStands.forEach((s) => setPresence(s, +1));
+  socket.on('disconnect', () => presenceStands.forEach((s) => setPresence(s, -1)));
 
   socket.on('request_initial_state', () => {
     emitState(socket);
