@@ -57,7 +57,11 @@ npm start        # arranca en el puerto 3000
 | Robótica | `robotica` | `http://<IP>:3000/stand.html?id=robotica` | Hall |
 | Animación en LSA | `lsa` | `http://<IP>:3000/stand.html?id=lsa` | Patio |
 | Sharea | `sharea` | `http://<IP>:3000/stand.html?id=sharea` | CCH |
-| Empleabilidad (VR Nivel 5) | `empleabilidad` | `http://<IP>:3000/stand.html?id=empleabilidad` | CCH |
+| Empleabilidad · Lv 1 | `empleabilidad-lv1` | `http://<IP>:3000/stand.html?id=empleabilidad-lv1` | CCH |
+| Empleabilidad · Lv 2 | `empleabilidad-lv2` | `http://<IP>:3000/stand.html?id=empleabilidad-lv2` | CCH |
+| Empleabilidad · Lv 3 | `empleabilidad-lv3` | `http://<IP>:3000/stand.html?id=empleabilidad-lv3` | CCH |
+| Empleabilidad · Lv 4 | `empleabilidad-lv4` | `http://<IP>:3000/stand.html?id=empleabilidad-lv4` | CCH |
+| Empleabilidad · Lv 5 | `empleabilidad-lv5` | `http://<IP>:3000/stand.html?id=empleabilidad-lv5` | CCH |
 | VR Algoritmo | `vralgoritmo` | `http://<IP>:3000/stand.html?id=vralgoritmo` | CCH |
 
 Para agregar, renombrar o mover stands: editar `STAND_CONFIG` en `server.js` y reiniciar el servidor.
@@ -171,7 +175,7 @@ Cyberpunk/workshop style: dark surfaces, thick visible borders, and neon glow on
 
 ## Data Structure
 
-The server holds one array of 9 stands in RAM:
+The server holds one array of 13 stands in RAM:
 
 ```js
 {
@@ -203,10 +207,14 @@ The server holds one array of 9 stands in RAM:
 | `robotica` | Robótica | `zona-robotica` (Hall) |
 | `lsa` | Animación en LSA | `zona-lsa` (Patio) |
 | `sharea` | Sharea | `zona-sharea` (CCH) |
-| `empleabilidad` | Empleabilidad (VR Nivel 5) | `zona-empleabilidad` (CCH) |
+| `empleabilidad-lv1` | Empleabilidad · Lv 1 | `zona-emp-lv1` (CCH) |
+| `empleabilidad-lv2` | Empleabilidad · Lv 2 | `zona-emp-lv2` (CCH) |
+| `empleabilidad-lv3` | Empleabilidad · Lv 3 | `zona-emp-lv3` (CCH) |
+| `empleabilidad-lv4` | Empleabilidad · Lv 4 | `zona-emp-lv4` (CCH) |
+| `empleabilidad-lv5` | Empleabilidad · Lv 5 | `zona-emp-lv5` (CCH) |
 | `vralgoritmo` | VR Algoritmo | `zona-vralgoritmo` (CCH) |
 
-- Several stands can share a zone. Valid zones are the `<g id>`s in the staff map: `zona-vjpentagono`, `zona-dibunautas`, `zona-mapping`, `zona-robotica`, `zona-lsa`, `zona-sharea`, `zona-empleabilidad`, `zona-vralgoritmo`.
+- Several stands can share a zone. Valid zones are the `<g id>`s in the staff map: `zona-vjpentagono`, `zona-dibunautas`, `zona-mapping`, `zona-robotica`, `zona-lsa`, `zona-sharea`, `zona-emp-lv1`, `zona-emp-lv2`, `zona-emp-lv3`, `zona-emp-lv4`, `zona-emp-lv5`, `zona-vralgoritmo`.
 
 ### State backup (`state.json`)
 - Every accepted change is written to `state.json` next to `server.js` (override with `STATE_FILE=/path/file.json`). On startup the server restores `status`, `hasQueue`, `updatedAt` and open incidents (with their `since`) from it. `online` always starts as `false` and comes from live connections. Writes are atomic (`state.json.tmp` then rename), so a crash mid-write never leaves a truncated file.

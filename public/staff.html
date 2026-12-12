@@ -89,7 +89,11 @@
       'zona-robotica':  'Robótica',
       'zona-lsa':       'Animación en LSA',
       'zona-sharea':        'Sharea',
-      'zona-empleabilidad': 'Empleabilidad',
+      'zona-emp-lv1': 'Empleabilidad · Lv 1',
+      'zona-emp-lv2': 'Empleabilidad · Lv 2',
+      'zona-emp-lv3': 'Empleabilidad · Lv 3',
+      'zona-emp-lv4': 'Empleabilidad · Lv 4',
+      'zona-emp-lv5': 'Empleabilidad · Lv 5',
       'zona-vralgoritmo':   'VR Algoritmo',
     };
     const ZONE_FILL = {
@@ -558,17 +562,49 @@
             <text x="820" y="64" font-size="20" text-anchor="middle" x-show="offline('zona-vralgoritmo')">📵</text>
           </g>
 
-          <!-- ZONE 5C: Empleabilidad (CCH, stepped: lower right strip + bottom block) -->
-          <g id="zona-empleabilidad" class="zone" :class="zoneClass('zona-empleabilidad')" role="button" tabindex="0"
-             :aria-label="label('zona-empleabilidad')" @click="click('zona-empleabilidad')"
-             @keydown.enter.prevent="click('zona-empleabilidad')" @keydown.space.prevent="click('zona-empleabilidad')">
-            <polygon class="zone-shape" points="805,110 885,110 885,320 750,320 750,377 645,377 645,280 805,280" :fill="fill('zona-empleabilidad')" stroke="#0f172a" stroke-width="2" />
-            <text x="765" y="305" fill="#fff" font-size="15" font-weight="bold" text-anchor="middle">Empleabilidad</text>
-            <text x="697" y="355" font-size="20" text-anchor="middle" x-show="offline('zona-empleabilidad')">📵</text>
+          <!-- ZONE 5C: Empleabilidad Lv 1 (bottom block) to Lv 5 (right column, top to bottom) -->
+          <g id="zona-emp-lv1" class="zone" :class="zoneClass('zona-emp-lv1')" role="button" tabindex="0"
+             :aria-label="label('zona-emp-lv1')" @click="click('zona-emp-lv1')"
+             @keydown.enter.prevent="click('zona-emp-lv1')" @keydown.space.prevent="click('zona-emp-lv1')">
+            <rect class="zone-shape" x="645" y="267.5" width="160" height="109.5" :fill="fill('zona-emp-lv1')" stroke="#0f172a" stroke-width="2" />
+            <text x="725" y="327.25" fill="#fff" font-size="14" font-weight="bold" text-anchor="middle">Emp. Lv 1</text>
+            <text x="794" y="282.5" font-size="12" text-anchor="middle" x-show="offline('zona-emp-lv1')">📵</text>
+          </g>
+
+          <g id="zona-emp-lv2" class="zone" :class="zoneClass('zona-emp-lv2')" role="button" tabindex="0"
+             :aria-label="label('zona-emp-lv2')" @click="click('zona-emp-lv2')"
+             @keydown.enter.prevent="click('zona-emp-lv2')" @keydown.space.prevent="click('zona-emp-lv2')">
+            <rect class="zone-shape" x="805" y="110" width="80" height="52.5" :fill="fill('zona-emp-lv2')" stroke="#0f172a" stroke-width="2" />
+            <text x="845" y="141.25" fill="#fff" font-size="14" font-weight="bold" text-anchor="middle">Lv 2</text>
+            <text x="874" y="125" font-size="12" text-anchor="middle" x-show="offline('zona-emp-lv2')">📵</text>
+          </g>
+
+          <g id="zona-emp-lv3" class="zone" :class="zoneClass('zona-emp-lv3')" role="button" tabindex="0"
+             :aria-label="label('zona-emp-lv3')" @click="click('zona-emp-lv3')"
+             @keydown.enter.prevent="click('zona-emp-lv3')" @keydown.space.prevent="click('zona-emp-lv3')">
+            <rect class="zone-shape" x="805" y="162.5" width="80" height="52.5" :fill="fill('zona-emp-lv3')" stroke="#0f172a" stroke-width="2" />
+            <text x="845" y="193.75" fill="#fff" font-size="14" font-weight="bold" text-anchor="middle">Lv 3</text>
+            <text x="874" y="177.5" font-size="12" text-anchor="middle" x-show="offline('zona-emp-lv3')">📵</text>
+          </g>
+
+          <g id="zona-emp-lv4" class="zone" :class="zoneClass('zona-emp-lv4')" role="button" tabindex="0"
+             :aria-label="label('zona-emp-lv4')" @click="click('zona-emp-lv4')"
+             @keydown.enter.prevent="click('zona-emp-lv4')" @keydown.space.prevent="click('zona-emp-lv4')">
+            <rect class="zone-shape" x="805" y="215" width="80" height="52.5" :fill="fill('zona-emp-lv4')" stroke="#0f172a" stroke-width="2" />
+            <text x="845" y="246.25" fill="#fff" font-size="14" font-weight="bold" text-anchor="middle">Lv 4</text>
+            <text x="874" y="230" font-size="12" text-anchor="middle" x-show="offline('zona-emp-lv4')">📵</text>
+          </g>
+
+          <g id="zona-emp-lv5" class="zone" :class="zoneClass('zona-emp-lv5')" role="button" tabindex="0"
+             :aria-label="label('zona-emp-lv5')" @click="click('zona-emp-lv5')"
+             @keydown.enter.prevent="click('zona-emp-lv5')" @keydown.space.prevent="click('zona-emp-lv5')">
+            <rect class="zone-shape" x="805" y="267.5" width="80" height="52.5" :fill="fill('zona-emp-lv5')" stroke="#0f172a" stroke-width="2" />
+            <text x="845" y="298.75" fill="#fff" font-size="14" font-weight="bold" text-anchor="middle">Lv 5</text>
+            <text x="874" y="282.5" font-size="12" text-anchor="middle" x-show="offline('zona-emp-lv5')">📵</text>
           </g>
 
           <!-- Non-interactive label. The space under Sharea is intentionally left empty -->
-          <text x="820" y="355" fill="#94a3b8" font-size="13" text-anchor="middle">Regalos</text>
+          <text x="845" y="352" fill="#94a3b8" font-size="13" text-anchor="middle">Regalos</text>
         </svg>
       </div>
 

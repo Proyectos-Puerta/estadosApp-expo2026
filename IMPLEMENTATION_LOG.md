@@ -328,3 +328,9 @@ Driven by a project review. Docker-related items were skipped on purpose: the ev
 - The space under Sharea is empty, and a static "Regalos" label sits bottom-right.
 - The `audio` stand is gone from `STAND_CONFIG`, `ZONE_LABELS`, the map and the README (9 stands now).
 - `docs/qr/` holds PNG QR codes for `http://192.168.0.161:3000`: `staff.png` plus one `stand-<id>.png` per stand. They are static, so regenerate them if the PC's IP changes.
+
+## Stage 10 — Empleabilidad split into 5 levels (2026-12-12) ✅
+
+- The `empleabilidad` stand is now `empleabilidad-lv1` to `empleabilidad-lv5` (13 stands in total), each with its own zone `zona-emp-lv1` to `zona-emp-lv5`.
+- Lv 1 is the bottom block (where Audio was). Lv 2 to Lv 5 are four equal boxes down the right column, below VR Algoritmo. "Regalos" sits under that column.
+- QR codes in `docs/qr/` updated to match.

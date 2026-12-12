@@ -32,7 +32,11 @@ const STAND_CONFIG = [
   { id: 'robotica',      name: 'Robótica',                   zone: 'zona-robotica' },    // Hall
   { id: 'lsa',           name: 'Animación en LSA',           zone: 'zona-lsa' },         // Patio
   { id: 'sharea',        name: 'Sharea',                     zone: 'zona-sharea' },
-  { id: 'empleabilidad', name: 'Empleabilidad (VR Nivel 5)', zone: 'zona-empleabilidad' },
+  { id: 'empleabilidad-lv1', name: 'Empleabilidad · Lv 1', zone: 'zona-emp-lv1' },
+  { id: 'empleabilidad-lv2', name: 'Empleabilidad · Lv 2', zone: 'zona-emp-lv2' },
+  { id: 'empleabilidad-lv3', name: 'Empleabilidad · Lv 3', zone: 'zona-emp-lv3' },
+  { id: 'empleabilidad-lv4', name: 'Empleabilidad · Lv 4', zone: 'zona-emp-lv4' },
+  { id: 'empleabilidad-lv5', name: 'Empleabilidad · Lv 5', zone: 'zona-emp-lv5' },
   { id: 'vralgoritmo',   name: 'VR Algoritmo',               zone: 'zona-vralgoritmo' },
 ];
 
@@ -98,7 +102,7 @@ const saveState = () => {
 
 loadState();
 
-// Sends the full array to everyone. With 9 small objects the payload is
+// Sends the full array to everyone. With 13 small objects the payload is
 // ~2 KB, so full-state broadcasts keep clients trivially in sync. The second
 // argument is the server clock, so clients can show "SOS hace 3:20" correctly
 // even if the phone's clock is off.
